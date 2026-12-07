@@ -30,7 +30,7 @@ const Validator = (function () {
           return subject.area === rule.area;
         })
         .reduce(function (total, subject) {
-          return total + (subject.hours[rule.period] || 0);
+          return total + (Number(subject.hours[rule.period]) || 0);
         }, 0);
 
       if (sum < rule.minHours) {
@@ -48,17 +48,39 @@ const Validator = (function () {
   function checkOutcomes(project, pack) {
     const messages = [];
     const covered = new Set();
+    const usedFields = new Set();
+    const missing = {};
 
     project.subjects.forEach(function (subject) {
       (subject.outcomes || []).forEach(function (code) {
         covered.add(code);
       });
+
+      if (subject.field) {
+        usedFields.add(subject.field);
+      }
     });
 
     pack.outcomes.forEach(function (outcome) {
-      if (!covered.has(outcome.code)) {
-        messages.push(result('warning', 'Nepokrytý výstup: ' + outcome.code));
+      if (covered.has(outcome.code)) {
+        return;
       }
+
+      if (project.scope === 'partial' && !usedFields.has(outcome.field)) {
+        return;
+      }
+
+      if (project.scope === 'minimal' && !outcome.minimumLevel) {
+        return;
+      }
+
+      const key = outcome.area + ' / ' + outcome.field;
+
+      missing[key] = (missing[key] || 0) + 1;
+    });
+
+    Object.keys(missing).forEach(function (key) {
+      messages.push(result('warning', key + ': nepokryto výstupů ' + missing[key]));
     });
 
     return messages;

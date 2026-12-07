@@ -9,7 +9,7 @@
 <body>
   <header>
     <h1>Tvorba ŠVP podle nového RVP</h1>
-    <p>Pomůcka pro školy – pracovní verze (kostra)</p>
+    <p>Pomůcka pro školy – pracovní verze</p>
   </header>
 
   <main>
@@ -38,6 +38,17 @@
 
     <section id="editor" hidden>
       <h2 id="project-title"></h2>
+      <p id="save-state"></p>
+
+      <h3>Kapitoly</h3>
+      <div id="chapters"></div>
+
+      <h3>Předměty</h3>
+      <div id="subjects"></div>
+      <button id="btn-add-subject" type="button">Přidat předmět</button>
+
+      <h3>Pokrytí výstupů</h3>
+      <table id="coverage"></table>
 
       <div class="actions">
         <button id="btn-validate" type="button">Zkontrolovat</button>
@@ -49,7 +60,9 @@
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/pack-loader.js"></script>
   <script src="js/validator.js"></script>
   <script src="js/app.js"></script>
 </body>

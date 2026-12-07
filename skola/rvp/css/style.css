@@ -35,6 +35,40 @@ button {
   font-size: 1rem;
 }
 
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.subject {
+  padding: 0.5rem 1rem;
+  margin: 0.5rem 0;
+  background: #fff;
+  border: 1px solid #ccd;
+}
+
+.hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hour input {
+  width: 3.5rem;
+}
+
+.outcome-list {
+  max-height: 20rem;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+}
+
+.outcome {
+  margin-top: 0.4rem;
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+
 .ok {
   color: #1a7f37;
 }
