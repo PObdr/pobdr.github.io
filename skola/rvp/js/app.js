@@ -1,6 +1,7 @@
 let currentProject = null;
 let currentPack = null;
 let fieldList = [];
+let gradeMax = 0;
 let saveTimer = null;
 
 const packs = [
@@ -67,23 +68,76 @@ function createProject(pack, scope) {
   };
 }
 
+function createSubject() {
+  return {
+    name: 'Nový předmět',
+    hours: {},
+    fields: [],
+    topics: [],
+    outcomes: []
+  };
+}
+
+function createTopic() {
+  return {
+    id: 'topic-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    title: '',
+    grade: '',
+    outcomes: []
+  };
+}
+
+function keyOf(outcome) {
+  return outcome.kind + '|' + outcome.area + '|' + outcome.field;
+}
+
 function normalizeSubject(subject) {
   subject.hours = subject.hours || {};
   subject.fields = subject.fields || [];
 
-  if (!subject.plan) {
-    subject.plan = {};
+  if (!subject.topics) {
+    const old = subject.plan || {};
+    const codes = Object.keys(old).length ? Object.keys(old) : (subject.outcomes || []);
 
-    (subject.outcomes || []).forEach(function (code) {
-      subject.plan[code] = { grade: '', topics: '' };
+    subject.topics = codes.map(function (code) {
+      const topic = createTopic();
+      const entry = old[code] || {};
+
+      topic.title = entry.topics || code;
+      topic.grade = entry.grade || '';
+      topic.outcomes = [code];
+
+      return topic;
     });
+
+    delete subject.plan;
   }
+
+  subject.topics.forEach(function (topic) {
+    topic.outcomes.forEach(function (code) {
+      const outcome = currentPack.outcomes.find(function (item) {
+        return item.code === code;
+      });
+
+      if (outcome && subject.fields.indexOf(keyOf(outcome)) < 0) {
+        subject.fields.push(keyOf(outcome));
+      }
+    });
+  });
 
   syncSubject(subject);
 }
 
 function syncSubject(subject) {
-  subject.outcomes = Object.keys(subject.plan);
+  const all = new Set();
+
+  subject.topics.forEach(function (topic) {
+    topic.outcomes.forEach(function (code) {
+      all.add(code);
+    });
+  });
+
+  subject.outcomes = Array.from(all);
 
   const first = fieldList.find(function (item) {
     return item.key === subject.fields[0];
@@ -96,7 +150,7 @@ function buildFieldList(pack) {
   const seen = {};
 
   pack.outcomes.forEach(function (outcome) {
-    const key = outcome.kind + '|' + outcome.area + '|' + outcome.field;
+    const key = keyOf(outcome);
 
     if (!seen[key]) {
       seen[key] = {
@@ -129,10 +183,27 @@ function gradeRange(node) {
     return null;
   }
 
-  const max = Number(match[1]);
-  const min = /2\. stupeň/.test(node) ? 6 : 1;
+  return { max: Number(match[1]) };
+}
 
-  return { min: Math.min(min, max), max: max };
+function computeGradeMax(pack) {
+  let max = 0;
+
+  pack.outcomes.forEach(function (outcome) {
+    const range = gradeRange(outcome.node);
+
+    if (range && range.max > max) {
+      max = range.max;
+    }
+  });
+
+  return max;
+}
+
+function subjectOutcomes(subject) {
+  return currentPack.outcomes.filter(function (outcome) {
+    return subject.fields.indexOf(keyOf(outcome)) >= 0;
+  });
 }
 
 function renderChapters() {
@@ -154,125 +225,6 @@ function renderChapters() {
     box.appendChild(label);
     box.appendChild(area);
   });
-}
-
-function renderOutcomeRow(subject, outcome) {
-  const row = element('div', '', 'outcome-row');
-  const label = element('label', '', 'outcome');
-  const box = document.createElement('input');
-  const details = element('div', '', 'outcome-details');
-  const range = gradeRange(outcome.node);
-  const topics = document.createElement('textarea');
-
-  box.type = 'checkbox';
-  box.checked = Boolean(subject.plan[outcome.code]);
-  details.hidden = !box.checked;
-
-  label.appendChild(box);
-  label.appendChild(document.createTextNode(' ' + outcome.code + ': ' + outcome.text));
-  row.appendChild(label);
-
-  if (range) {
-    const gradeLabel = element('label', 'Ročník: ', 'inline');
-    const grade = document.createElement('select');
-
-    grade.appendChild(element('option', 'nezadáno'));
-    grade.firstChild.value = '';
-
-    for (let value = range.min; value <= range.max; value++) {
-      const option = element('option', value + '.');
-
-      option.value = value;
-      grade.appendChild(option);
-    }
-
-    grade.value = subject.plan[outcome.code] ? subject.plan[outcome.code].grade : '';
-    grade.addEventListener('change', function () {
-      subject.plan[outcome.code].grade = grade.value;
-      saveSoon();
-    });
-
-    gradeLabel.appendChild(grade);
-    details.appendChild(gradeLabel);
-  }
-
-  topics.rows = 2;
-  topics.placeholder = 'Konkrétní učivo, kterým se výstup naplňuje';
-  topics.value = subject.plan[outcome.code] ? subject.plan[outcome.code].topics : '';
-  topics.addEventListener('input', function () {
-    subject.plan[outcome.code].topics = topics.value;
-    saveSoon();
-  });
-
-  details.appendChild(topics);
-  row.appendChild(details);
-
-  box.addEventListener('change', function () {
-    if (box.checked) {
-      subject.plan[outcome.code] = { grade: '', topics: '' };
-    } else {
-      delete subject.plan[outcome.code];
-    }
-
-    details.hidden = !box.checked;
-    syncSubject(subject);
-    renderCoverage();
-    saveSoon();
-  });
-
-  return row;
-}
-
-function renderFieldSection(subject, item, onRemove) {
-  const section = element('div', '', 'field-section');
-  const head = element('div', '', 'field-head');
-  const remove = element('button', 'Odebrat obor');
-  const nodes = {};
-  const order = [];
-
-  head.appendChild(element('h4', fieldLabel(item)));
-  remove.type = 'button';
-  remove.addEventListener('click', onRemove);
-  head.appendChild(remove);
-  section.appendChild(head);
-
-  currentPack.outcomes.forEach(function (outcome) {
-    if (outcome.kind !== item.kind || outcome.area !== item.area || outcome.field !== item.field) {
-      return;
-    }
-
-    if (!nodes[outcome.node]) {
-      nodes[outcome.node] = [];
-      order.push(outcome.node);
-    }
-
-    nodes[outcome.node].push(outcome);
-  });
-
-  order.forEach(function (node) {
-    const block = element('details', '', 'node');
-    const chosen = nodes[node].filter(function (outcome) {
-      return subject.plan[outcome.code];
-    }).length;
-
-    block.appendChild(element('summary', (node || 'Bez uzlového bodu') + ' (' + chosen + ' / ' + nodes[node].length + ')'));
-
-    nodes[node].forEach(function (outcome) {
-      block.appendChild(renderOutcomeRow(subject, outcome));
-    });
-
-    block.addEventListener('change', function () {
-      const count = nodes[node].filter(function (outcome) {
-        return subject.plan[outcome.code];
-      }).length;
-
-      block.firstChild.textContent = (node || 'Bez uzlového bodu') + ' (' + count + ' / ' + nodes[node].length + ')';
-    });
-
-    section.appendChild(block);
-  });
-
-  return section;
 }
 
 function renderHours(subject, container) {
@@ -297,34 +249,203 @@ function renderHours(subject, container) {
   container.appendChild(row);
 }
 
+function renderOutcomePicker(subject, topic, container, onChange) {
+  const pool = subjectOutcomes(subject);
+
+  if (pool.length === 0) {
+    container.appendChild(element('p', 'Nejdříve přidejte předmětu obor, ze kterého se výstupy berou.', 'warning'));
+    return;
+  }
+
+  subject.fields.forEach(function (key) {
+    const item = fieldList.find(function (candidate) {
+      return candidate.key === key;
+    });
+    const nodes = {};
+    const order = [];
+
+    if (!item) {
+      return;
+    }
+
+    container.appendChild(element('h5', fieldLabel(item)));
+
+    pool.filter(function (outcome) {
+      return keyOf(outcome) === key;
+    }).forEach(function (outcome) {
+      if (!nodes[outcome.node]) {
+        nodes[outcome.node] = [];
+        order.push(outcome.node);
+      }
+
+      nodes[outcome.node].push(outcome);
+    });
+
+    order.forEach(function (node) {
+      const block = element('details', '', 'node');
+      const summary = element('summary');
+
+      function updateSummary() {
+        const count = nodes[node].filter(function (outcome) {
+          return topic.outcomes.indexOf(outcome.code) >= 0;
+        }).length;
+
+        summary.textContent = (node || 'Bez uzlového bodu') + ' (' + count + ' / ' + nodes[node].length + ')';
+      }
+
+      updateSummary();
+      block.appendChild(summary);
+
+      nodes[node].forEach(function (outcome) {
+        const row = element('label', '', 'outcome');
+        const box = document.createElement('input');
+
+        box.type = 'checkbox';
+        box.checked = topic.outcomes.indexOf(outcome.code) >= 0;
+        box.addEventListener('change', function () {
+          const index = topic.outcomes.indexOf(outcome.code);
+
+          if (box.checked && index < 0) {
+            topic.outcomes.push(outcome.code);
+          }
+
+          if (!box.checked && index >= 0) {
+            topic.outcomes.splice(index, 1);
+          }
+
+          updateSummary();
+          onChange();
+        });
+
+        row.appendChild(box);
+        row.appendChild(document.createTextNode(' ' + outcome.code + ': ' + outcome.text));
+        block.appendChild(row);
+      });
+
+      container.appendChild(block);
+    });
+  });
+}
+
+function renderTopicCard(subject, topic, onChange, onRemove) {
+  const card = element('details', '', 'node topic');
+  const summary = element('summary');
+  const title = document.createElement('input');
+  const picker = element('div', '', 'picker');
+  const remove = element('button', 'Odstranit učivo', 'danger');
+  let built = false;
+
+  function updateSummary() {
+    summary.textContent = (topic.title || 'Nové učivo') +
+      (topic.grade ? ' – ' + topic.grade + '. ročník' : '') +
+      ' (výstupů: ' + topic.outcomes.length + ')';
+  }
+
+  title.value = topic.title;
+  title.placeholder = 'Název učiva';
+  title.addEventListener('input', function () {
+    topic.title = title.value;
+    updateSummary();
+    saveSoon();
+  });
+
+  card.appendChild(summary);
+  card.appendChild(element('label', 'Učivo'));
+  card.appendChild(title);
+
+  if (gradeMax > 0) {
+    const label = element('label', 'Ročník: ', 'inline');
+    const grade = document.createElement('select');
+
+    grade.appendChild(element('option', 'nezadáno'));
+    grade.firstChild.value = '';
+
+    for (let value = 1; value <= gradeMax; value++) {
+      const option = element('option', value + '.');
+
+      option.value = value;
+      grade.appendChild(option);
+    }
+
+    grade.value = topic.grade;
+    grade.addEventListener('change', function () {
+      topic.grade = grade.value;
+      updateSummary();
+      saveSoon();
+    });
+
+    label.appendChild(grade);
+    card.appendChild(label);
+  }
+
+  card.appendChild(element('label', 'Výstupy, které učivo naplňuje'));
+  card.appendChild(picker);
+
+  card.addEventListener('toggle', function () {
+    if (card.open && !built) {
+      built = true;
+      renderOutcomePicker(subject, topic, picker, function () {
+        syncSubject(subject);
+        updateSummary();
+        onChange();
+        saveSoon();
+      });
+    }
+  });
+
+  remove.type = 'button';
+  remove.addEventListener('click', function () {
+    onRemove();
+  });
+  card.appendChild(remove);
+
+  updateSummary();
+
+  return card;
+}
+
 function renderSubjectCard(subject, wasOpen) {
   const card = element('details', '', 'subject');
   const summary = element('summary', subject.name);
   const name = document.createElement('input');
-  const sections = element('div', '', 'field-sections');
+  const fieldBox = element('div', '', 'field-sections');
+  const topicBox = element('div', '', 'topics');
   const adder = element('div', '', 'adder');
   const select = document.createElement('select');
   const add = element('button', 'Přidat obor / oblast');
+  const addTopic = element('button', 'Přidat učivo');
   const remove = element('button', 'Odstranit předmět', 'danger');
+  const stat = element('p', '', 'stat');
 
-  card.open = Boolean(wasOpen);
-  name.value = subject.name;
-  name.addEventListener('input', function () {
-    subject.name = name.value;
-    summary.textContent = name.value;
-    saveSoon();
-  });
+  function updateStat() {
+    const pool = subjectOutcomes(subject);
+    const done = pool.filter(function (outcome) {
+      return subject.outcomes.indexOf(outcome.code) >= 0;
+    }).length;
 
-  function refreshSections() {
-    sections.innerHTML = '';
+    stat.textContent = 'Výstupy oborů předmětu pokryté učivem: ' + done + ' / ' + pool.length;
+    renderCoverage();
+  }
+
+  function refreshFields() {
+    fieldBox.innerHTML = '';
     select.innerHTML = '';
 
     fieldList.forEach(function (item) {
       if (subject.fields.indexOf(item.key) >= 0) {
-        sections.appendChild(renderFieldSection(subject, item, function () {
+        const row = element('div', '', 'field-head');
+        const drop = element('button', 'Odebrat');
+
+        row.appendChild(element('span', fieldLabel(item)));
+        drop.type = 'button';
+        drop.addEventListener('click', function () {
           removeField(subject, item);
-          refreshSections();
-        }));
+          refreshFields();
+          refreshTopics();
+          updateStat();
+        });
+        row.appendChild(drop);
+        fieldBox.appendChild(row);
       } else {
         const option = element('option', fieldLabel(item));
 
@@ -334,14 +455,45 @@ function renderSubjectCard(subject, wasOpen) {
     });
   }
 
+  function refreshTopics() {
+    topicBox.innerHTML = '';
+
+    subject.topics.forEach(function (topic) {
+      topicBox.appendChild(renderTopicCard(subject, topic, updateStat, function () {
+        subject.topics.splice(subject.topics.indexOf(topic), 1);
+        syncSubject(subject);
+        refreshTopics();
+        updateStat();
+        saveSoon();
+      }));
+    });
+  }
+
+  card.open = Boolean(wasOpen);
+  name.value = subject.name;
+  name.addEventListener('input', function () {
+    subject.name = name.value;
+    summary.textContent = name.value;
+    saveSoon();
+  });
+
   add.type = 'button';
   add.addEventListener('click', function () {
     if (select.value) {
       subject.fields.push(select.value);
       syncSubject(subject);
-      refreshSections();
+      refreshFields();
+      refreshTopics();
+      updateStat();
       saveSoon();
     }
+  });
+
+  addTopic.type = 'button';
+  addTopic.addEventListener('click', function () {
+    subject.topics.push(createTopic());
+    refreshTopics();
+    saveSoon();
   });
 
   remove.type = 'button';
@@ -357,32 +509,46 @@ function renderSubjectCard(subject, wasOpen) {
   card.appendChild(name);
   card.appendChild(element('label', 'Hodinová dotace v ročnících'));
   renderHours(subject, card);
-  card.appendChild(element('label', 'Obory a výstupy (první obor je hlavní, další lze přidat i z jiných oblastí)'));
-  card.appendChild(sections);
 
+  card.appendChild(element('label', 'Obory a oblasti, ze kterých předmět plní výstupy (lze i z jiných oblastí)'));
+  card.appendChild(fieldBox);
   adder.appendChild(select);
   adder.appendChild(add);
   card.appendChild(adder);
+
+  card.appendChild(element('label', 'Učivo předmětu'));
+  card.appendChild(topicBox);
+  card.appendChild(addTopic);
+  card.appendChild(stat);
   card.appendChild(remove);
 
-  refreshSections();
+  refreshFields();
+  refreshTopics();
+  updateStat();
 
   return card;
 }
 
 function removeField(subject, item) {
+  const removed = new Set();
+
   subject.fields = subject.fields.filter(function (key) {
     return key !== item.key;
   });
 
   currentPack.outcomes.forEach(function (outcome) {
-    if (outcome.kind === item.kind && outcome.area === item.area && outcome.field === item.field) {
-      delete subject.plan[outcome.code];
+    if (keyOf(outcome) === item.key) {
+      removed.add(outcome.code);
     }
   });
 
+  subject.topics.forEach(function (topic) {
+    topic.outcomes = topic.outcomes.filter(function (code) {
+      return !removed.has(code);
+    });
+  });
+
   syncSubject(subject);
-  renderCoverage();
   saveSoon();
 }
 
@@ -431,6 +597,7 @@ function renderCoverage() {
 async function openProject(project) {
   currentPack = await PackLoader.load(packInfo(project.rvpId));
   fieldList = buildFieldList(currentPack);
+  gradeMax = computeGradeMax(currentPack);
   currentProject = project;
   currentProject.subjects.forEach(normalizeSubject);
 
@@ -498,7 +665,7 @@ function init() {
   });
 
   $('btn-add-subject').addEventListener('click', function () {
-    const subject = { name: 'Nový předmět', hours: {}, fields: [], plan: {}, outcomes: [] };
+    const subject = createSubject();
 
     currentProject.subjects.push(subject);
     $('subjects').appendChild(renderSubjectCard(subject, true));
