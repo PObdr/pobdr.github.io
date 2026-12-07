@@ -3,6 +3,19 @@ const Validator = (function () {
     return { level: level, message: message };
   }
 
+  function gradeLimits(node) {
+    const match = (node || '').match(/(\d+)\. ročník/);
+
+    if (!match) {
+      return null;
+    }
+
+    const max = Number(match[1]);
+    const min = /2\. stupeň/.test(node) ? 6 : 1;
+
+    return { min: Math.min(min, max), max: max };
+  }
+
   function checkChapters(project, pack) {
     const messages = [];
 
@@ -40,6 +53,54 @@ const Validator = (function () {
           ': ' + sum + ' h, minimum je ' + rule.minHours + ' h'
         ));
       }
+    });
+
+    return messages;
+  }
+
+  function checkTopics(project, pack) {
+    const messages = [];
+    const byCode = {};
+    let gradesUsed = false;
+
+    pack.outcomes.forEach(function (outcome) {
+      byCode[outcome.code] = outcome;
+
+      if (gradeLimits(outcome.node)) {
+        gradesUsed = true;
+      }
+    });
+
+    project.subjects.forEach(function (subject) {
+      (subject.topics || []).forEach(function (topic) {
+        const name = subject.name + ' – ' + (topic.title || 'učivo bez názvu');
+
+        if (!topic.title) {
+          messages.push(result('warning', 'Učivo bez názvu v předmětu ' + subject.name));
+        }
+
+        if (topic.outcomes.length === 0) {
+          messages.push(result('warning', name + ': učivo nenaplňuje žádný výstup'));
+        }
+
+        if (gradesUsed && !topic.grade) {
+          messages.push(result('warning', name + ': není zadán ročník'));
+          return;
+        }
+
+        topic.outcomes.forEach(function (code) {
+          const limits = byCode[code] ? gradeLimits(byCode[code].node) : null;
+          const grade = Number(topic.grade);
+
+          if (limits && grade && (grade > limits.max || grade < limits.min)) {
+            messages.push(result(
+              'warning',
+              name + ' (' + grade + '. ročník) plní výstup ' + code +
+              ' s uzlovým bodem ' + byCode[code].node
+            ));
+          }
+        });
+      });
     });
 
     return messages;
@@ -91,6 +152,7 @@ const Validator = (function () {
       const messages = []
         .concat(checkChapters(project, pack))
         .concat(checkHours(project, pack))
+        .concat(checkTopics(project, pack))
         .concat(checkOutcomes(project, pack));
 
       if (messages.length === 0) {
