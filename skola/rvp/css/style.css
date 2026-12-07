@@ -1,25 +1,36 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   font-family: system-ui, sans-serif;
   margin: 0;
   color: #222;
   background: #f7f7f9;
+  overflow-wrap: anywhere;
 }
 
 header {
-  padding: 1rem 2rem;
+  padding: 1rem clamp(0.75rem, 3vw, 2rem);
   color: #fff;
   background: #1d4e89;
 }
 
 header h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: clamp(1.2rem, 4vw, 1.6rem);
+}
+
+header p {
+  margin: 0.25rem 0 0;
 }
 
 main {
-  max-width: 60rem;
+  max-width: 64rem;
   margin: 0 auto;
-  padding: 1rem 2rem;
+  padding: 1rem clamp(0.75rem, 3vw, 2rem);
 }
 
 label {
@@ -28,45 +39,135 @@ label {
   font-weight: 600;
 }
 
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+input,
 select,
+textarea,
+button {
+  max-width: 100%;
+  font: inherit;
+}
+
+input[type="text"],
+input:not([type]),
+select,
+textarea {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+}
+
+label.inline select {
+  width: auto;
+}
+
 button {
   padding: 0.5rem 0.8rem;
   margin: 0.3rem 0.3rem 0.3rem 0;
-  font-size: 1rem;
+  cursor: pointer;
 }
 
-textarea {
-  width: 100%;
-  box-sizing: border-box;
+button.danger {
+  color: #b42318;
 }
 
 .subject {
-  padding: 0.5rem 1rem;
-  margin: 0.5rem 0;
+  padding: 0.5rem 1rem 1rem;
+  margin: 0.75rem 0;
   background: #fff;
   border: 1px solid #ccd;
+  border-radius: 6px;
+}
+
+.subject > summary {
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .hours {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   gap: 0.5rem;
 }
 
-.hour input {
-  width: 3.5rem;
+.hour {
+  margin-top: 0;
+  font-weight: 400;
 }
 
-.outcome-list {
-  max-height: 20rem;
-  overflow-y: auto;
-  margin-top: 0.5rem;
+.field-section {
+  margin: 0.75rem 0;
+  padding: 0.5rem;
+  background: #f3f6fb;
+  border-radius: 6px;
+}
+
+.field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-head h4 {
+  flex: 1 1 15rem;
+  margin: 0;
+}
+
+.node {
+  margin: 0.4rem 0;
+  padding: 0.3rem 0.5rem;
+  background: #fff;
+  border: 1px solid #dde;
+  border-radius: 4px;
+}
+
+.node > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.outcome-row {
+  padding: 0.4rem 0;
+  border-top: 1px solid #eee;
 }
 
 .outcome {
-  margin-top: 0.4rem;
+  margin-top: 0;
+  font-size: 0.92rem;
   font-weight: 400;
-  font-size: 0.9rem;
+}
+
+.outcome-details {
+  margin: 0.3rem 0 0 1.5rem;
+}
+
+.adder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.adder select {
+  flex: 1 1 18rem;
+  width: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid #ddd;
 }
 
 .ok {
