@@ -1,0 +1,48 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  color: #222;
+  background: #f7f7f9;
+}
+
+header {
+  padding: 1rem 2rem;
+  color: #fff;
+  background: #1d4e89;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem 2rem;
+}
+
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+select,
+button {
+  padding: 0.5rem 0.8rem;
+  margin: 0.3rem 0.3rem 0.3rem 0;
+  font-size: 1rem;
+}
+
+.ok {
+  color: #1a7f37;
+}
+
+.error {
+  color: #b42318;
+}
+
+.warning {
+  color: #b54708;
+}
