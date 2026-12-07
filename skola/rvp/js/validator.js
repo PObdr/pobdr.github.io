@@ -1,4 +1,18 @@
 const Validator = (function () {
+  const ZV_RULES = {
+    minPerGrade: { 1: 18, 2: 18, 3: 22, 4: 22, 5: 22, 6: 28, 7: 28, 8: 30, 9: 30 },
+    maxPerGrade: { 1: 22, 2: 22, 3: 26, 4: 26, 5: 26, 6: 30, 7: 30, 8: 32, 9: 32 },
+    stageTotals: [
+      { from: 1, to: 5, total: 118, label: '1. stupeň' },
+      { from: 6, to: 9, total: 122, label: '2. stupeň' }
+    ],
+    required: [
+      { field: 'Anglický jazyk', from: 1, to: 9, min: 1, label: 'Anglický jazyk' },
+      { field: 'Další cizí jazyk', from: 7, to: 9, min: 1, label: 'Další cizí jazyk' },
+      { field: 'Tělesná výchova', from: 1, to: 9, min: 2, label: 'Tělesná výchova' }
+    ]
+  };
+
   function result(level, message) {
     return { level: level, message: message };
   }
@@ -16,6 +30,16 @@ const Validator = (function () {
     return { min: Math.min(min, max), max: max };
   }
 
+  function hoursIn(project, grade, field) {
+    return project.subjects
+      .filter(function (subject) {
+        return !field || subject.field === field;
+      })
+      .reduce(function (total, subject) {
+        return total + (Number(subject.hours[grade]) || 0);
+      }, 0);
+  }
+
   function checkChapters(project, pack) {
     const messages = [];
 
@@ -30,11 +54,58 @@ const Validator = (function () {
     return messages;
   }
 
+  function checkZvHours(project) {
+    const messages = [];
+
+    for (let grade = 1; grade <= 9; grade++) {
+      const sum = hoursIn(project, grade);
+      const min = ZV_RULES.minPerGrade[grade];
+      const max = ZV_RULES.maxPerGrade[grade];
+
+      if (sum < min) {
+        messages.push(result('error', grade + '. ročník: ' + sum + ' h týdně, minimum je ' + min + ' h'));
+      }
+
+      if (sum > max) {
+        messages.push(result('error', grade + '. ročník: ' + sum + ' h týdně, maximum je ' + max + ' h'));
+      }
+    }
+
+    ZV_RULES.stageTotals.forEach(function (stage) {
+      let sum = 0;
+
+      for (let grade = stage.from; grade <= stage.to; grade++) {
+        sum += hoursIn(project, grade);
+      }
+
+      if (sum !== stage.total) {
+        messages.push(result('error', stage.label + ': součet hodin je ' + sum + ', má být přesně ' + stage.total));
+      }
+    });
+
+    ZV_RULES.required.forEach(function (rule) {
+      for (let grade = rule.from; grade <= rule.to; grade++) {
+        if (hoursIn(project, grade, rule.field) < rule.min) {
+          messages.push(result(
+            'error',
+            rule.label + ': v ' + grade + '. ročníku je závazné minimum ' + rule.min + ' h týdně'
+          ));
+        }
+      }
+    });
+
+    return messages;
+  }
+
   function checkHours(project, pack) {
     const messages = [];
 
     if (project.scope === 'partial') {
       return messages;
+    }
+
+    if (project.rvpId === 'rvp-zv') {
+      messages.push.apply(messages, checkZvHours(project));
     }
 
     (pack.hourRules || []).forEach(function (rule) {
