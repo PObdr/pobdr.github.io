@@ -8,7 +8,7 @@ const NpiImport = (function () {
     return { files: files, title: title || '' };
   }
 
-  const ENTRIES = [
+  const PREDMETOVY_ENTRIES = [
     {
       label: 'Cvičení z matematiky',
       match: /cviceni z matematiky/,
@@ -198,16 +198,92 @@ const NpiImport = (function () {
     }
   ];
 
-  const UP_FILES = {
-    1: ['3128-2025-predmetovy-sup-1st.xlsx'],
-    2: ['3134-2025-predmetovyi-sup-2st.xlsx']
-  };
+  function pickEntries(labels) {
+    return PREDMETOVY_ENTRIES.filter(function (entry) {
+      return labels.indexOf(entry.label) >= 0;
+    });
+  }
 
-  const DOCS = {
-    school: ['2025-predmetovy-charakteristika-skoly.docx'],
-    programme: ['2025-predmetovy-charakteristika-svp.docx'],
-    pupils: ['2025-predmetovy-hodnoceni-vysledku-vzdelavani-zaku.docx'],
-    evaluation: ['2025-predmetovy-hodnoceni-svp.docx']
+  function bare(label, match) {
+    return { label: label, match: match };
+  }
+
+  const INTEGROVANY_ENTRIES = [
+    {
+      label: 'Jazyk a komunikace',
+      match: /jazyk a komunikace/,
+      s1: [spec(['4205-2025-integrovany-jazyk-a-komunikace-1st-wf.xlsx'])]
+    },
+    {
+      label: 'Svět kolem nás',
+      match: /svet kolem nas/,
+      s1: [spec(['2025-integrovany-svet-kolem-nas-1st-wf.xlsx'])]
+    },
+    {
+      label: 'Pohybové činnosti',
+      match: /pohybov/,
+      s1: [spec(['2025-integrovany-pohybove-cinnosti-1st-wf.xlsx'])]
+    },
+    {
+      label: 'Tvořivé myšlení a manipulace',
+      match: /tvorive/,
+      s1: [spec(['2025-integrovany-tvorive-mysleni-a-manipulace-1st.xlsx'])]
+    },
+    {
+      label: 'Osobnostní rozvoj, zdraví a bezpečí',
+      match: /osobnostni rozvoj/,
+      s2: [spec(['3689-2025-integrovany-osobnostni-rozvoj-zdravi-a-bezpeci-2st.xlsx'])]
+    },
+    bare('Umění', /^umeni/),
+    bare('Příroda a já', /priroda a ja/),
+    bare('Společnost', /^spolecnost/),
+    bare('Český jazyk a literatura', /^cesky jazyk(?!.*souvislost)/),
+    bare('Anglický jazyk', /^anglick/),
+    bare('Další cizí jazyk', /dalsi cizi|^nemeck|^francouz/),
+    bare('Matematika', /^matematika/),
+    bare('Informatika', /^informatika/),
+    bare('Tělesná výchova', /^telesn/),
+    bare('Polytechnická výchova', /^polytechn/)
+  ].concat(pickEntries([
+    'Cvičení z matematiky',
+    'Český jazyk a literatura v souvislostech',
+    'Skupina Cizí jazyk (volitelné předměty)',
+    'Skupina Svět v souvislostech (volitelné předměty)',
+    'Skupina Příroda a technika (volitelné předměty)',
+    'Skupina Společnost (volitelné předměty)',
+    'Skupina Umění a pohyb (volitelné předměty)',
+    'Individuální a skupinové projekty'
+  ]));
+
+  const MODELS = {
+    predmetovy: {
+      label: 'předmětový',
+      entries: PREDMETOVY_ENTRIES,
+      up: {
+        1: ['3128-2025-predmetovy-sup-1st.xlsx'],
+        2: ['3134-2025-predmetovyi-sup-2st.xlsx']
+      },
+      docs: {
+        school: ['2025-predmetovy-charakteristika-skoly.docx'],
+        programme: ['2025-predmetovy-charakteristika-svp.docx'],
+        pupils: ['2025-predmetovy-hodnoceni-vysledku-vzdelavani-zaku.docx'],
+        evaluation: ['2025-predmetovy-hodnoceni-svp.docx']
+      }
+    },
+    integrovany: {
+      label: 'integrovaný',
+      entries: INTEGROVANY_ENTRIES,
+      up: {
+        1: ['2025-integrovany-sup-1st.xlsx'],
+        2: ['2025-integrovany-sup-2st.xlsx']
+      },
+      docs: {
+        school: ['2025-integrovany-charakteristika-skoly.docx'],
+        programme: ['3329-2025-integrovany-charakteristika-svp.docx'],
+        pupils: ['2025-integrovany-hodnoceni-vysledku-vzdelavani-zaku.docx'],
+        evaluation: ['2025-integrovany-hodnoceni-svp.docx']
+      }
+    }
   };
 
   function normalize(text) {
@@ -545,7 +621,9 @@ const NpiImport = (function () {
     return lines.join('\n');
   }
 
-  async function run(report) {
+  async function run(report, options) {
+    const model = MODELS[options.model];
+    const stages = options.stages;
     const warnings = [];
     const pack = await PackLoader.load(packInfo('rvp-zv'));
     const byCode = {};
@@ -558,10 +636,10 @@ const NpiImport = (function () {
       byCode[outcome.code] = outcome;
     });
 
-    for (const stage of [1, 2]) {
+    for (const stage of stages) {
       report('Načítám učební plán ' + stage + '. stupně…');
 
-      const sheets = await fetchRows(UP_FILES[stage], function () {
+      const sheets = await fetchRows(model.up[stage], function () {
         return true;
       });
 
@@ -574,7 +652,7 @@ const NpiImport = (function () {
 
       upData[stage].rows.forEach(function (row) {
         const key = normalize(row.name);
-        const entry = ENTRIES.find(function (candidate) {
+        const entry = model.entries.find(function (candidate) {
           return candidate.match.test(key);
         });
 
@@ -586,7 +664,7 @@ const NpiImport = (function () {
       });
     }
 
-    for (const entry of ENTRIES) {
+    for (const entry of model.entries) {
       const hours = hoursByLabel[entry.label];
       const groups = [];
 
@@ -594,7 +672,7 @@ const NpiImport = (function () {
         continue;
       }
 
-      for (const stage of [1, 2]) {
+      for (const stage of stages) {
         for (const item of (entry['s' + stage] || [])) {
           report('Načítám: ' + entry.label + ' (' + stage + '. stupeň)…');
 
@@ -619,28 +697,32 @@ const NpiImport = (function () {
         }
       }
 
+      if (groups.length === 0) {
+        warnings.push('Bez zdrojového souboru s učivem (jen hodiny): ' + entry.label);
+      }
+
       subjects.push(buildSubject(entry, hours, groups, byCode));
     }
 
     extraRows.forEach(function (row) {
       subjects.push({ name: row.name, hours: row.hours, fields: [], topics: [], outcomes: [], field: '' });
-      warnings.push('Bez zdrojového souboru (jen hodiny): ' + row.name);
+      warnings.push('Neznámý předmět z učebního plánu (jen hodiny): ' + row.name);
     });
 
     report('Načítám texty kapitol…');
 
-    const school = splitSchoolText(await fetchText(DOCS.school));
-    const programme = await fetchText(DOCS.programme);
-    const pupils = await fetchText(DOCS.pupils);
-    const evaluation = await fetchText(DOCS.evaluation);
+    const school = splitSchoolText(await fetchText(model.docs.school));
+    const programme = await fetchText(model.docs.programme);
+    const pupils = await fetchText(model.docs.pupils);
+    const evaluation = await fetchText(model.docs.evaluation);
 
     return {
       project: {
         id: 'svp-' + Date.now(),
-        name: 'ŠVP podle modelu NPI – předmětový (import)',
+        name: 'ŠVP podle modelu NPI – ' + model.label + (stages.length === 1 ? ' (' + stages[0] + '. stupeň)' : ''),
         rvpId: 'rvp-zv',
         rvpVersion: pack.version,
-        scope: 'full',
+        scope: stages.length === 2 ? 'full' : 'partial',
         chapters: {
           'identification': school.identification,
           'school-characteristics': school.school,
@@ -660,11 +742,16 @@ const NpiImport = (function () {
     const status = document.getElementById('import-status');
 
     button.addEventListener('click', async function () {
+      const stageValue = document.getElementById('npi-stage').value;
+
       button.disabled = true;
 
       try {
         const result = await run(function (text) {
           status.textContent = text;
+        }, {
+          model: document.getElementById('npi-model').value,
+          stages: stageValue === 'both' ? [1, 2] : [Number(stageValue)]
         });
 
         await Storage.save(result.project);
@@ -691,6 +778,6 @@ const NpiImport = (function () {
     parseSubjectName: parseSubjectName,
     buildSubject: buildSubject,
     normalize: normalize,
-    ENTRIES: ENTRIES
+    MODELS: MODELS
   };
 })();

@@ -29,9 +29,26 @@
       <button id="btn-new" type="button">Vytvořit ŠVP</button>
       <button id="btn-sample" type="button">Vytvořit vzorové ŠVP ZV (předvyplněné)</button>
       <button id="btn-sample-npi" type="button">Vytvořit ŠVP podle modelu NPI (učební plán 2025)</button>
-      <button id="btn-import-npi" type="button">Importovat celé ŠVP z modelu NPI (data/rvp_soubory_NPI)</button>
       <button id="btn-import" type="button">Načíst soubor (.svp.json)</button>
       <input id="file-import" type="file" accept=".json" hidden>
+
+      <h3>Import z modelových souborů NPI</h3>
+
+      <label for="npi-model">Model NPI</label>
+      <select id="npi-model">
+        <option value="predmetovy">Předmětový model</option>
+        <option value="integrovany">Integrovaný model (učivý jen z dostupných XLSX)</option>
+        <option value="tematicky" disabled>Tematický model (k dispozici jen PDF a DOCX)</option>
+      </select>
+
+      <label for="npi-stage">Stupeň</label>
+      <select id="npi-stage">
+        <option value="both">1. i 2. stupeň</option>
+        <option value="1">Jen 1. stupeň</option>
+        <option value="2">Jen 2. stupeň</option>
+      </select>
+
+      <button id="btn-import-npi" type="button">Importovat ŠVP z modelu NPI</button>
       <p id="import-status"></p>
     </section>
 
