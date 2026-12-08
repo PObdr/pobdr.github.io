@@ -29,8 +29,10 @@
       <button id="btn-new" type="button">Vytvořit ŠVP</button>
       <button id="btn-sample" type="button">Vytvořit vzorové ŠVP ZV (předvyplněné)</button>
       <button id="btn-sample-npi" type="button">Vytvořit ŠVP podle modelu NPI (učební plán 2025)</button>
+      <button id="btn-import-npi" type="button">Importovat celé ŠVP z modelu NPI (data/rvp_soubory_NPI)</button>
       <button id="btn-import" type="button">Načíst soubor (.svp.json)</button>
       <input id="file-import" type="file" accept=".json" hidden>
+      <p id="import-status"></p>
     </section>
 
     <section id="projects">
@@ -85,6 +87,7 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/pack-loader.js"></script>
   <script src="js/validator.js"></script>
@@ -93,5 +96,6 @@
   <script src="js/overview.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/sample.js"></script>
+  <script src="js/npi-import.js"></script>
 </body>
 </html>
