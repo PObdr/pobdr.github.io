@@ -61,23 +61,74 @@ const Charts = (function () {
     container.appendChild(row);
   }
 
+  function shortName(kind, name) {
+    if (kind === 'competence') {
+      return 'KK: ' + name.replace(/^Klíčová kompetence /, '');
+    }
+
+    if (kind === 'literacy') {
+      return 'Gramotnost: ' + name;
+    }
+
+    if (kind === 'crosscutting') {
+      return 'PT: ' + name;
+    }
+
+    return name;
+  }
+
   function plainLabel(item) {
-    return item.field && item.field !== item.area
+    const name = item.field && item.field !== item.area
       ? item.area + ' / ' + item.field
       : item.area;
+
+    return item.kind === 'area' ? name : shortName(item.kind, name);
   }
 
   function wrapTable() {
-    const wrap = el('div', '', { overflowX: 'auto' });
-    const table = el('table');
+    const wrap = el('div', '', { overflowX: 'auto', marginBottom: '1rem' });
+    const table = el('table', '', { width: 'auto', fontSize: '0.85rem' });
 
     wrap.appendChild(table);
 
     return { wrap: wrap, table: table };
   }
 
+  function verticalHeader(label, title) {
+    const cell = el('th', '', { verticalAlign: 'bottom', padding: '0.3rem 0.15rem' });
+    const text = el('span', label, {
+      display: 'inline-block',
+      writingMode: 'vertical-rl',
+      transform: 'rotate(180deg)',
+      whiteSpace: 'nowrap',
+      textAlign: 'left',
+      fontSize: '0.8rem',
+      maxHeight: '14rem',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis'
+    });
+
+    cell.title = title || label;
+    cell.appendChild(text);
+
+    return cell;
+  }
+
+  function labelCell(text) {
+    return el('td', text, {
+      position: 'sticky',
+      left: '0',
+      background: '#fff',
+      whiteSpace: 'nowrap',
+      paddingRight: '0.8rem'
+    });
+  }
+
   function shadedCell(count, max) {
-    const cell = el('td', count ? String(count) : '', { textAlign: 'center' });
+    const cell = el('td', count ? String(count) : '', {
+      textAlign: 'center',
+      minWidth: '2rem'
+    });
 
     if (count) {
       const level = 0.15 + 0.8 * (count / max);
@@ -87,6 +138,42 @@ const Charts = (function () {
     }
 
     return cell;
+  }
+
+  function matrix(root, title, firstHeader, columns, rows, max) {
+    const parts = wrapTable();
+    const head = el('tr');
+
+    root.appendChild(el('h5', title));
+
+    if (rows.length === 0 || columns.length === 0) {
+      root.appendChild(el('p', 'Zatím bez dat.'));
+      return;
+    }
+
+    head.appendChild(el('th', firstHeader, { textAlign: 'left', verticalAlign: 'bottom' }));
+
+    columns.forEach(function (column) {
+      head.appendChild(column.vertical
+        ? verticalHeader(column.label, column.title)
+        : el('th', column.label));
+    });
+
+    parts.table.appendChild(head);
+
+    rows.forEach(function (row) {
+      const tr = el('tr');
+
+      tr.appendChild(labelCell(row.label));
+
+      row.values.forEach(function (value) {
+        tr.appendChild(shadedCell(value, max));
+      });
+
+      parts.table.appendChild(tr);
+    });
+
+    root.appendChild(parts.wrap);
   }
 
   function renderFulfilment(root) {
@@ -133,13 +220,12 @@ const Charts = (function () {
   function renderHeatmap(root) {
     const byCode = {};
     const data = {};
-    let max = 0;
 
     currentPack.outcomes.forEach(function (outcome) {
       byCode[outcome.code] = outcome;
     });
 
-    root.appendChild(el('h4', 'Mapa: obory × ročníky (počet pokrytých výstupů)'));
+    root.appendChild(el('h4', 'Mapy: obory × ročníky (počet pokrytých výstupů)'));
 
     if (gradeMax === 0) {
       root.appendChild(el('p', 'Tento RVP nemá výstupy děleny po ročnících.'));
@@ -168,47 +254,39 @@ const Charts = (function () {
       });
     });
 
-    const items = fieldList.filter(function (item) {
-      return data[item.key];
-    });
+    const columns = [];
+    let max = 1;
 
-    if (items.length === 0) {
-      root.appendChild(el('p', 'Zatím není žádné učivo zařazené do ročníku.'));
-      return;
+    for (let grade = 1; grade <= gradeMax; grade++) {
+      columns.push({ label: grade + '.' });
     }
 
-    items.forEach(function (item) {
-      Object.keys(data[item.key]).forEach(function (grade) {
-        max = Math.max(max, data[item.key][grade].size);
+    Object.keys(data).forEach(function (key) {
+      Object.keys(data[key]).forEach(function (grade) {
+        max = Math.max(max, data[key][grade].size);
       });
     });
 
-    const parts = wrapTable();
-    const head = el('tr');
+    [
+      { title: 'Vzdělávací oblasti', test: function (item) { return item.kind === 'area'; } },
+      { title: 'Klíčové kompetence, gramotnosti a průřezová témata', test: function (item) { return item.kind !== 'area'; } }
+    ].forEach(function (group) {
+      const rows = fieldList
+        .filter(function (item) {
+          return group.test(item) && data[item.key];
+        })
+        .map(function (item) {
+          const values = [];
 
-    head.appendChild(el('th', 'Obor'));
+          for (let grade = 1; grade <= gradeMax; grade++) {
+            values.push(data[item.key][grade] ? data[item.key][grade].size : 0);
+          }
 
-    for (let grade = 1; grade <= gradeMax; grade++) {
-      head.appendChild(el('th', grade + '.'));
-    }
+          return { label: plainLabel(item), values: values };
+        });
 
-    parts.table.appendChild(head);
-
-    items.forEach(function (item) {
-      const row = el('tr');
-
-      row.appendChild(el('td', plainLabel(item)));
-
-      for (let grade = 1; grade <= gradeMax; grade++) {
-        const set = data[item.key][grade];
-
-        row.appendChild(shadedCell(set ? set.size : 0, max));
-      }
-
-      parts.table.appendChild(row);
+      matrix(root, group.title, 'Obor', columns, rows, max);
     });
-
-    root.appendChild(parts.wrap);
   }
 
   function renderHoursChart(root) {
@@ -318,15 +396,15 @@ const Charts = (function () {
 
   function renderSubjectAreas(root) {
     const byCode = {};
-    const areas = [];
+    const columns = {};
     const rows = [];
-    let max = 0;
+    let max = 1;
 
     currentPack.outcomes.forEach(function (outcome) {
       byCode[outcome.code] = outcome;
     });
 
-    root.appendChild(el('h4', 'Předměty × oblasti (počet pokrytých výstupů)'));
+    root.appendChild(el('h4', 'Předměty × oblasti a kompetence (počet pokrytých výstupů)'));
 
     currentProject.subjects.forEach(function (subject) {
       const counts = {};
@@ -335,48 +413,42 @@ const Charts = (function () {
         const outcome = byCode[code];
 
         if (outcome) {
-          counts[outcome.area] = (counts[outcome.area] || 0) + 1;
+          const key = outcome.kind + '|' + outcome.area;
 
-          if (areas.indexOf(outcome.area) < 0) {
-            areas.push(outcome.area);
-          }
-
-          max = Math.max(max, counts[outcome.area]);
+          counts[key] = (counts[key] || 0) + 1;
+          columns[key] = { kind: outcome.kind, area: outcome.area };
+          max = Math.max(max, counts[key]);
         }
       });
 
       rows.push({ subject: subject, counts: counts });
     });
 
-    if (areas.length === 0) {
-      root.appendChild(el('p', 'Zatím nejsou přiřazené žádné výstupy.'));
-      return;
-    }
-
-    const parts = wrapTable();
-    const head = el('tr');
-
-    head.appendChild(el('th', 'Předmět'));
-
-    areas.forEach(function (area) {
-      head.appendChild(el('th', area));
-    });
-
-    parts.table.appendChild(head);
-
-    rows.forEach(function (row) {
-      const tr = el('tr');
-
-      tr.appendChild(el('td', row.subject.name));
-
-      areas.forEach(function (area) {
-        tr.appendChild(shadedCell(row.counts[area] || 0, max));
+    [
+      { title: 'Předměty × vzdělávací oblasti', test: function (column) { return column.kind === 'area'; } },
+      { title: 'Předměty × klíčové kompetence, gramotnosti a průřezová témata', test: function (column) { return column.kind !== 'area'; } }
+    ].forEach(function (group) {
+      const keys = Object.keys(columns).filter(function (key) {
+        return group.test(columns[key]);
+      });
+      const headers = keys.map(function (key) {
+        return {
+          label: shortName(columns[key].kind, columns[key].area),
+          title: columns[key].area,
+          vertical: true
+        };
+      });
+      const tableRows = rows.map(function (row) {
+        return {
+          label: row.subject.name,
+          values: keys.map(function (key) {
+            return row.counts[key] || 0;
+          })
+        };
       });
 
-      parts.table.appendChild(tr);
+      matrix(root, group.title, 'Předmět', headers, tableRows, max);
     });
-
-    root.appendChild(parts.wrap);
   }
 
   function renderSubjectBars(root) {
