@@ -37,7 +37,7 @@
       <label for="npi-model">Model NPI</label>
       <select id="npi-model">
         <option value="predmetovy">Předmětový model</option>
-        <option value="integrovany">Integrovaný model (učivý jen z dostupných XLSX)</option>
+        <option value="integrovany">Integrovaný model (učivo jen z dostupných XLSX)</option>
         <option value="tematicky" disabled>Tematický model (k dispozici jen PDF a DOCX)</option>
       </select>
 
@@ -83,16 +83,23 @@
       </details>
 
       <details id="overview" class="subject">
-        <summary>Přehled výstupů – kde jsou plněny</summary>
+        <summary>Přehled výstupů – hledání a filtry</summary>
+
+        <label for="overview-search">Hledat (kód, text výstupu, uzlový bod, předmět)</label>
+        <input id="overview-search" type="text" placeholder="např. fyzikální veličiny">
 
         <label for="overview-field">Obor nebo oblast</label>
         <select id="overview-field"></select>
 
+        <label for="overview-subject">Předmět (výstupy jeho oborů)</label>
+        <select id="overview-subject"></select>
+
         <label class="inline">
           <input type="checkbox" id="overview-uncovered">
-          Jen nepokryté
+          Jen nepokryté (u předmětu: nepokryté tímto předmětem)
         </label>
 
+        <p id="overview-count"></p>
         <div id="overview-table"></div>
       </details>
 
