@@ -343,7 +343,7 @@ const NpiImport = (function () {
       const name = String(row[0] || '').split('\n')[0].trim();
       const key = normalize(name);
 
-      if (!name || /^(dotace|z disponibilni|celkov|zaklad)/.test(key)) {
+      if (!name || /dotace|celkem|^celkov|^zaklad/.test(key)) {
         return;
       }
 
