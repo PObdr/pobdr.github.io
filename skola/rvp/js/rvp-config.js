@@ -5,6 +5,14 @@
   });
   const xlsx = legacy ? legacy.xlsx : 'data/Základní škola speciální.xlsx';
 
+  const PV_TERMS = [
+    ['Odstranit učivo', 'Odstranit integrovaný blok'],
+    ['Přidat učivo', 'Přidat integrovaný blok'],
+    ['Učivo předmětu', 'Integrované bloky předmětu'],
+    ['Název učiva', 'Název integrovaného bloku'],
+    ['Nové učivo', 'Nový integrovaný blok']
+  ];
+
   packs.push({
     id: 'rvp-zss-1',
     title: 'RVP ZŠS – Díl I (středně těžké mentální postižení)',
@@ -35,6 +43,60 @@
     option.value = pack.id;
     select.appendChild(option);
   });
+
+  function isPreschool() {
+    return Boolean(currentProject) && currentProject.rvpId === 'rvp-pv';
+  }
+
+  function relabel(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+
+    while (walker.nextNode()) {
+      nodes.push(walker.currentNode);
+    }
+
+    nodes.forEach(function (node) {
+      let text = node.nodeValue;
+
+      if (text.trim() === 'Učivo') {
+        text = text.replace('Učivo', 'Integrovaný blok');
+      }
+
+      PV_TERMS.forEach(function (pair) {
+        text = text.split(pair[0]).join(pair[1]);
+      });
+
+      node.nodeValue = text;
+    });
+
+    root.querySelectorAll('input[placeholder]').forEach(function (input) {
+      input.placeholder = input.placeholder.split('Název učiva').join('Název integrovaného bloku');
+    });
+  }
+
+  const originalSubjectCard = renderSubjectCard;
+  const originalTopicCard = renderTopicCard;
+
+  renderSubjectCard = function (subject, wasOpen) {
+    const card = originalSubjectCard(subject, wasOpen);
+
+    if (isPreschool()) {
+      relabel(card);
+    }
+
+    return card;
+  };
+
+  renderTopicCard = function (subject, topic, onChange, onRemove) {
+    const card = originalTopicCard(subject, topic, onChange, onRemove);
+
+    if (isPreschool()) {
+      relabel(card);
+    }
+
+    return card;
+  };
 
   renderHours = function (subject, container) {
     if (gradeMax === 0) {
