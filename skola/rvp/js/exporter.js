@@ -1,4 +1,6 @@
 const Exporter = (function () {
+  const CELL_LIMIT = 32000;
+
   function coverage(project) {
     const map = {};
 
@@ -47,6 +49,24 @@ const Exporter = (function () {
       .replace(/>/g, '&gt;');
   }
 
+  function cap(value) {
+    if (typeof value !== 'string' || value.length <= CELL_LIMIT) {
+      return value;
+    }
+
+    return value.slice(0, CELL_LIMIT - 20) + '\n… (zkráceno)';
+  }
+
+  function splitText(text) {
+    const parts = [];
+
+    for (let start = 0; start < text.length; start += CELL_LIMIT) {
+      parts.push(text.slice(start, start + CELL_LIMIT));
+    }
+
+    return parts.length > 0 ? parts : [''];
+  }
+
   function confirmExport(project, pack) {
     const errors = Validator.run(project, pack).filter(function (message) {
       return message.level === 'error';
@@ -68,7 +88,9 @@ const Exporter = (function () {
   }
 
   function sheet(rows, widths) {
-    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const ws = XLSX.utils.aoa_to_sheet(rows.map(function (row) {
+      return row.map(cap);
+    }));
 
     ws['!cols'] = widths.map(function (width) {
       return { wch: width };
@@ -153,7 +175,12 @@ const Exporter = (function () {
     const rows = [['Kapitola', 'Text']];
 
     pack.chapters.forEach(function (chapter) {
-      rows.push([chapter.title, project.chapters[chapter.id] || '']);
+      splitText(project.chapters[chapter.id] || '').forEach(function (part, index) {
+        rows.push([
+          index === 0 ? chapter.title : chapter.title + ' (pokračování)',
+          part
+        ]);
+      });
     });
 
     return rows;
