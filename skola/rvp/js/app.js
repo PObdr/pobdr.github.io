@@ -77,20 +77,6 @@ function term(key) {
   return TERMS[key][preschool ? 1 : 0];
 }
 
-function applyTabColor(node, name) {
-  let hash = 0;
-
-  String(name || '').split('').forEach(function (char) {
-    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  });
-
-  const hue = hash % 360;
-
-  node.style.setProperty('--tab-color', 'hsl(' + hue + ' 60% 38%)');
-  node.style.setProperty('--tab-bg', 'hsl(' + hue + ' 70% 97%)');
-  node.style.setProperty('--tab-ink', 'hsl(' + hue + ' 60% 24%)');
-}
-
 function saveSoon() {
   clearTimeout(saveTimer);
 
@@ -524,12 +510,10 @@ function renderSubjectCard(subject, wasOpen) {
   }
 
   card.open = Boolean(wasOpen);
-  applyTabColor(card, subject.name);
   name.value = subject.name;
   name.addEventListener('input', function () {
     subject.name = name.value;
     summary.textContent = name.value;
-    applyTabColor(card, name.value);
     saveSoon();
   });
 

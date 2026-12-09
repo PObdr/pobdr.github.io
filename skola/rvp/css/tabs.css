@@ -54,6 +54,42 @@ details#overview {
   --tab-ink: #831336;
 }
 
+#subjects > .subject:nth-child(6n + 1) {
+  --tab-color: #1d4e89;
+  --tab-bg: #eef4fb;
+  --tab-ink: #14365f;
+}
+
+#subjects > .subject:nth-child(6n + 2) {
+  --tab-color: #0ea5e9;
+  --tab-bg: #f0f9ff;
+  --tab-ink: #075985;
+}
+
+#subjects > .subject:nth-child(6n + 3) {
+  --tab-color: #4f46e5;
+  --tab-bg: #eef2ff;
+  --tab-ink: #312e81;
+}
+
+#subjects > .subject:nth-child(6n + 4) {
+  --tab-color: #0e7490;
+  --tab-bg: #ecfeff;
+  --tab-ink: #164e63;
+}
+
+#subjects > .subject:nth-child(6n + 5) {
+  --tab-color: #2563eb;
+  --tab-bg: #eff4ff;
+  --tab-ink: #1e40af;
+}
+
+#subjects > .subject:nth-child(6n + 6) {
+  --tab-color: #5b6f9e;
+  --tab-bg: #f3f5fa;
+  --tab-ink: #2f3b5e;
+}
+
 .subject {
   background: var(--tab-bg, var(--card));
   border-left-color: var(--tab-color, var(--primary));
