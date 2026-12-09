@@ -51,6 +51,42 @@
       <p id="import-status"></p>
     </section>
 
+    <section id="ai-helper">
+      <h2>Generování ŠVP pomocí AI</h2>
+
+      <ol>
+        <li>Vyberte RVP, druhy výstupů a případně stupeň a stáhněte zadání pro AI.</li>
+        <li>Otevřete stáhnutý soubor, doplňte údaje o škole a celé zadání vložte do AI s velkým kontextem (jako přílohu nebo jako text).</li>
+        <li>Odpověď AI uložte do souboru s příponou .svp.json (pouze samotný JSON).</li>
+        <li>Soubor zkontrolujte tlačítkem níže: ukáže neznámé kódy, porušená pravidla hodin a pokrytí výstupů.</li>
+        <li>Soubor načtěte tlačítkem Načíst soubor (.svp.json) v části Nový projekt, upravte ho a exportujte.</li>
+      </ol>
+
+      <p>Seznam výstupů pro celé základní vzdělávání je velmi dlouhý. Když se do AI nevejde, stáhněte zadání zvlášť pro 1. a 2. stupeň nebo jen pro vybrané druhy výstupů a požádejte AI o částečné ŠVP (scope partial).</p>
+
+      <label for="ai-rvp">Rámcový vzdělávací program</label>
+      <select id="ai-rvp"></select>
+
+      <label for="ai-stage">Stupeň (jen u základního vzdělávání)</label>
+      <select id="ai-stage">
+        <option value="both">1. i 2. stupeň</option>
+        <option value="1">Jen 1. stupeň</option>
+        <option value="2">Jen 2. stupeň</option>
+      </select>
+
+      <label class="inline"><input type="checkbox" id="ai-kind-area" checked> Vzdělávací oblasti a obory</label>
+      <label class="inline"><input type="checkbox" id="ai-kind-competence" checked> Klíčové kompetence</label>
+      <label class="inline"><input type="checkbox" id="ai-kind-literacy" checked> Základní gramotnosti</label>
+      <label class="inline"><input type="checkbox" id="ai-kind-crosscutting" checked> Průřezová témata</label>
+
+      <button id="btn-ai-prompt" type="button">Stáhnout zadání pro AI</button>
+      <button id="btn-ai-check" type="button">Zkontrolovat JSON od AI</button>
+      <input id="ai-file" type="file" accept=".json" hidden>
+
+      <p id="ai-status"></p>
+      <ul id="ai-report"></ul>
+    </section>
+
     <section id="projects">
       <h2>Uložené projekty</h2>
       <ul id="project-list"></ul>
@@ -141,5 +177,6 @@
   <script src="js/topic-table.js"></script>
   <script src="js/backup.js"></script>
   <script src="js/rvp-config.js"></script>
+  <script src="js/ai-helper.js"></script>
 </body>
 </html>
