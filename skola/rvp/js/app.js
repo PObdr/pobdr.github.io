@@ -41,7 +41,10 @@ const TERMS = {
   addTopic: ['Přidat učivo', 'Přidat integrovaný blok'],
   removeTopic: ['Odstranit učivo', 'Odstranit integrovaný blok'],
   topicName: ['Název učiva', 'Název integrovaného bloku'],
-  subjectTopics: ['Učivo předmětu', 'Integrované bloky předmětu']
+  subjectTopics: ['Učivo předmětu', 'Integrované bloky předmětu'],
+  tableTitle: ['Učivo – tabulka a hromadné úpravy', 'Integrované bloky – tabulka a hromadné úpravy'],
+  searchTopics: ['Hledat v učivě nebo kódech výstupů', 'Hledat v integrovaných blocích nebo kódech výstupů'],
+  topicsSheet: ['Učivo', 'Integrované bloky']
 };
 
 function $(id) {
@@ -72,6 +75,20 @@ function term(key) {
   const preschool = Boolean(currentProject) && currentProject.rvpId === 'rvp-pv';
 
   return TERMS[key][preschool ? 1 : 0];
+}
+
+function applyTabColor(node, name) {
+  let hash = 0;
+
+  String(name || '').split('').forEach(function (char) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  });
+
+  const hue = hash % 360;
+
+  node.style.setProperty('--tab-color', 'hsl(' + hue + ' 60% 38%)');
+  node.style.setProperty('--tab-bg', 'hsl(' + hue + ' 70% 97%)');
+  node.style.setProperty('--tab-ink', 'hsl(' + hue + ' 60% 24%)');
 }
 
 function saveSoon() {
@@ -507,10 +524,12 @@ function renderSubjectCard(subject, wasOpen) {
   }
 
   card.open = Boolean(wasOpen);
+  applyTabColor(card, subject.name);
   name.value = subject.name;
   name.addEventListener('input', function () {
     subject.name = name.value;
     summary.textContent = name.value;
+    applyTabColor(card, name.value);
     saveSoon();
   });
 
@@ -640,6 +659,7 @@ async function openProject(project) {
 
   $('project-title').textContent = project.name + ' (' + packInfo(project.rvpId).title + ')';
   $('editor').hidden = false;
+  $('topic-table').querySelector('summary').textContent = term('tableTitle');
 
   renderChapters();
   renderSubjects();

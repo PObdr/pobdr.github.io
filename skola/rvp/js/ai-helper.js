@@ -6,32 +6,19 @@
     { id: 'crosscutting', label: 'Průřezová témata' }
   ];
 
-  const HOUR_RULES = {
-    'rvp-zv': [
-      'Týdenní hodiny celkem v ročníku (součet všech předmětů): 1.–2. ročník 18–22, 3.–5. ročník 22–26, 6.–7. ročník 28–30, 8.–9. ročník 30–32.',
-      'Součet hodin za stupeň: 1. stupeň (1.–5. ročník) přesně 118, 2. stupeň (6.–9. ročník) přesně 122.',
-      'Tělesná výchova: minimálně 2 hodiny týdně v každém ročníku 1.–9.',
-      'Anglický jazyk: nejpozději od 3. ročníku do 9. ročníku (od 4. ročníku jen tehdy, když je od 1. ročníku povinně jiný cizí jazyk).',
-      'Další cizí jazyk (německý, francouzský, španělský): nabídnout nejpozději od 7. ročníku jako povinný nebo volitelný předmět.',
-      'Hodiny se hlídají podle názvu hlavního oboru předmětu (první položka v "fields"), např. obor "Anglický jazyk", "Další cizí jazyk", "Tělesná výchova".'
-    ],
-    'rvp-zss-1': [
-      'Týdenní hodiny celkem v ročníku (1.–10. ročník): minimum 20, 20, 21, 21, 22, 22, 25, 25, 27, 27; maximum 22, 22, 26, 26, 26, 30, 30, 32, 32, 32.',
-      'Součet hodin: 1. stupeň (1.–6. ročník) 135, 2. stupeň (7.–10. ročník) 114.',
-      'Povinně od 1. do 10. ročníku: Čtení a psaní (min. 2 h týdně), Komunikační výchova, Matematika, Tělesná výchova (min. 3 h týdně), oblast Člověk, jeho osobnost a svět práce (min. 3 h týdně dohromady za obory Osobnostní a sociální výchova a Pracovní činnosti).',
-      'Informatika od 4. do 10. ročníku, Člověk a jeho svět od 1. do 6. ročníku.'
-    ],
-    'rvp-zss-2': [
-      'Týdenní hodiny celkem v každém ročníku (1.–10. ročník): 18 až 24; za celé 1.–10. ročník celkem 210.',
-      'Povinně od 1. do 10. ročníku: Rozumová výchova, Komunikační výchova, Člověk a jeho svět (obor Smyslová výchova), Hudební výchova, Výtvarná výchova, Tělesná výchova (min. 3 h týdně), oblast Člověk, jeho osobnost a svět práce (min. 3 h týdně dohromady za obory Osobnostní a sociální výchova a Pracovní činnosti).'
-    ],
-    'rvp-pv': [
-      'Předškolní vzdělávání nemá učební plán ani hodiny po ročnících: "hours" nech prázdné ({}) a "grade" u učiva nech prázdné ("").',
-      'Položky "subjects" odpovídají třídám nebo skupinám integrovaných bloků; "topics" jsou integrované bloky (název bloku, jeho smysl a účel popiš do názvu nebo do kapitoly Vzdělávací obsah) a v "outcomes" mají očekávané výsledky učení, ke kterým blok směřuje.'
-    ]
-  };
+  const PV_RULES = [
+    'Předškolní vzdělávání nemá učební plán ani hodiny po ročnících: "hours" nech prázdné ({}) a "grade" u učiva nech prázdné ("").',
+    'Položky "subjects" odpovídají třídám nebo skupinám integrovaných bloků; "topics" jsou integrované bloky (název bloku, jeho smysl a účel popiš do názvu nebo do kapitoly Vzdělávací obsah) a v "outcomes" mají očekávané výsledky učení, ke kterým blok směřuje.'
+  ];
+
+  const UNDO_KEY = 'svp-undo';
 
   let checked = null;
+  let savedProjects = [];
+
+  function hourRules(rvpId) {
+    return rvpId === 'rvp-pv' ? PV_RULES : Validator.describeHours(rvpId);
+  }
 
   function stageOf(node) {
     if (/1\. stupeň/.test(node)) {
@@ -163,7 +150,7 @@
     lines.push('## Pravidla, která musí ŠVP splňovat');
     lines.push('');
 
-    (HOUR_RULES[rvpId] || []).forEach(function (rule) {
+    hourRules(rvpId).forEach(function (rule) {
       lines.push('- ' + rule);
     });
 
@@ -216,7 +203,7 @@
 
   function selectedKinds() {
     return KINDS.filter(function (kind) {
-      return document.getElementById('ai-kind-' + kind.id).checked;
+      return $('ai-kind-' + kind.id).checked;
     }).map(function (kind) {
       return kind.id;
     });
@@ -224,6 +211,10 @@
 
   function addMessage(list, level, text) {
     list.appendChild(element('li', text, level));
+  }
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
   }
 
   function mainFieldName(subject, byCode) {
@@ -307,16 +298,105 @@
     return { project: project, errors: errors };
   }
 
+  function readUndo() {
+    try {
+      return JSON.parse(localStorage.getItem(UNDO_KEY));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeUndo(entry) {
+    try {
+      if (entry) {
+        localStorage.setItem(UNDO_KEY, JSON.stringify(entry));
+      } else {
+        localStorage.removeItem(UNDO_KEY);
+      }
+    } catch (error) {
+      // Újložiště může být zakázané, vrácení pak není k dispozici.
+    }
+
+    showUndo();
+  }
+
+  function showUndo() {
+    const entry = readUndo();
+    const button = $('btn-ai-undo');
+
+    button.hidden = !entry;
+
+    if (entry) {
+      button.textContent = 'Vrátit poslední import (' + entry.label + ')';
+    }
+  }
+
+  function mergeOptions() {
+    return {
+      subjects: $('ai-merge-subjects').value,
+      chapters: $('ai-merge-chapters').value
+    };
+  }
+
+  function findTarget() {
+    const id = $('ai-target').value;
+
+    if (!id) {
+      return null;
+    }
+
+    if (currentProject && currentProject.id === id) {
+      return currentProject;
+    }
+
+    return savedProjects.find(function (item) {
+      return item.id === id;
+    }) || null;
+  }
+
+  function updatePreview() {
+    const output = $('ai-preview');
+
+    if (!checked) {
+      output.textContent = '';
+      return;
+    }
+
+    if (!$('ai-target').value) {
+      const topics = checked.subjects.reduce(function (sum, subject) {
+        return sum + subject.topics.length;
+      }, 0);
+
+      $('ai-options').hidden = true;
+      output.textContent = 'Vznikne nový projekt: předmětů ' + checked.subjects.length + ', učiva a bloků ' + topics + '.';
+      return;
+    }
+
+    const target = findTarget();
+
+    $('ai-options').hidden = false;
+
+    if (!target) {
+      output.textContent = 'Cílový projekt se nepodařilo najít.';
+      return;
+    }
+
+    const result = ProjectMerge.preview(target, checked, mergeOptions());
+
+    output.textContent = 'Po importu: nových předmětů ' + result.added + ', rozšířených předmětů ' +
+      result.extended + ', nových učiv a bloků ' + result.topics + ', změněných kapitol ' + result.chapters + '.';
+  }
+
   async function fillTargets(project) {
-    const select = document.getElementById('ai-target');
-    const saved = await Storage.list();
+    const select = $('ai-target');
     const newOption = element('option', 'Nový projekt');
 
+    savedProjects = await Storage.list();
     select.innerHTML = '';
     newOption.value = '';
     select.appendChild(newOption);
 
-    saved.filter(function (item) {
+    savedProjects.filter(function (item) {
       return item.rvpId === project.rvpId;
     }).forEach(function (item) {
       const option = element('option', 'Přidat do projektu: ' + item.name);
@@ -329,134 +409,87 @@
       select.value = currentProject.id;
     }
 
-    document.getElementById('ai-import').hidden = false;
-  }
-
-  function uniqueTopicId(used) {
-    let id;
-
-    do {
-      id = 'topic-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
-    } while (used.has(id));
-
-    return id;
-  }
-
-  function mergeInto(target, source) {
-    const usedIds = new Set();
-    const result = { added: 0, extended: 0, chapters: 0 };
-
-    target.chapters = target.chapters || {};
-    target.subjects = target.subjects || [];
-
-    target.subjects.forEach(function (subject) {
-      (subject.topics || []).forEach(function (topic) {
-        usedIds.add(topic.id);
-      });
-    });
-
-    Object.keys(source.chapters || {}).forEach(function (key) {
-      if (source.chapters[key] && !target.chapters[key]) {
-        target.chapters[key] = source.chapters[key];
-        result.chapters++;
-      }
-    });
-
-    source.subjects.forEach(function (incoming) {
-      const existing = target.subjects.find(function (subject) {
-        return subject.name.trim().toLowerCase() === incoming.name.trim().toLowerCase();
-      });
-
-      incoming.topics.forEach(function (topic) {
-        if (!topic.id || usedIds.has(topic.id)) {
-          topic.id = uniqueTopicId(usedIds);
-        }
-
-        usedIds.add(topic.id);
-      });
-
-      if (!existing) {
-        target.subjects.push(incoming);
-        result.added++;
-        return;
-      }
-
-      existing.fields = existing.fields || [];
-      existing.hours = existing.hours || {};
-      existing.topics = existing.topics || [];
-
-      (incoming.fields || []).forEach(function (key) {
-        if (existing.fields.indexOf(key) < 0) {
-          existing.fields.push(key);
-        }
-      });
-
-      Object.keys(incoming.hours || {}).forEach(function (grade) {
-        if (!existing.hours[grade]) {
-          existing.hours[grade] = incoming.hours[grade];
-        }
-      });
-
-      incoming.topics.forEach(function (topic) {
-        existing.topics.push(topic);
-      });
-
-      result.extended++;
-    });
-
-    return result;
+    $('ai-import').hidden = false;
+    updatePreview();
   }
 
   async function importChecked() {
-    const status = document.getElementById('ai-status');
-    const targetId = document.getElementById('ai-target').value;
-    let project;
+    const status = $('ai-status');
+    const targetId = $('ai-target').value;
 
     if (!checked) {
       return;
     }
 
     if (!targetId) {
-      checked.id = 'svp-' + Date.now();
-      await Storage.save(checked);
+      const created = clone(checked);
+
+      created.id = 'svp-' + Date.now();
+      writeUndo({ kind: 'new', id: created.id, label: 'nový projekt ' + (created.name || '') });
+      await Storage.save(created);
       await refreshList();
-      await openProject(checked);
+      await openProject(created);
       status.textContent = 'Projekt byl vytvořen a otevřen.';
+      await fillTargets(checked);
       return;
     }
 
-    if (currentProject && currentProject.id === targetId) {
-      project = currentProject;
-    } else {
-      const saved = await Storage.list();
-
-      project = saved.find(function (item) {
-        return item.id === targetId;
-      });
-    }
+    const project = findTarget();
 
     if (!project) {
       status.textContent = 'Cílový projekt se nepodařilo najít.';
       return;
     }
 
-    const result = mergeInto(project, checked);
+    writeUndo({ kind: 'merge', id: project.id, snapshot: JSON.stringify(project), label: project.name });
+
+    const result = ProjectMerge.merge(project, clone(checked), mergeOptions());
 
     await Storage.save(project);
     await refreshList();
     await openProject(project);
+    await fillTargets(checked);
 
     status.textContent = 'Přidáno předmětů: ' + result.added + ', rozšířeno stávajících: ' +
-      result.extended + ', doplněno prázdných kapitol: ' + result.chapters + '.';
+      result.extended + ', změněno kapitol: ' + result.chapters + '.';
+  }
+
+  async function undoImport() {
+    const entry = readUndo();
+    const status = $('ai-status');
+
+    if (!entry) {
+      return;
+    }
+
+    clearTimeout(saveTimer);
+
+    if (entry.kind === 'new') {
+      await Storage.remove(entry.id);
+
+      if (currentProject && currentProject.id === entry.id) {
+        currentProject = null;
+        $('editor').hidden = true;
+      }
+    } else {
+      const restored = JSON.parse(entry.snapshot);
+
+      await Storage.save(restored);
+      await openProject(restored);
+    }
+
+    writeUndo(null);
+    await refreshList();
+    status.textContent = 'Poslední import byl vrácen.';
   }
 
   async function onCheck(file) {
-    const list = document.getElementById('ai-report');
+    const list = $('ai-report');
     let project;
 
     list.innerHTML = '';
     checked = null;
-    document.getElementById('ai-import').hidden = true;
+    $('ai-import').hidden = true;
 
     try {
       project = JSON.parse(await file.text());
@@ -488,7 +521,7 @@
   }
 
   function init() {
-    const select = document.getElementById('ai-rvp');
+    const select = $('ai-rvp');
 
     packs.forEach(function (pack) {
       if (pack.hidden) {
@@ -501,8 +534,8 @@
       select.appendChild(option);
     });
 
-    document.getElementById('btn-ai-prompt').addEventListener('click', async function () {
-      const status = document.getElementById('ai-status');
+    $('btn-ai-prompt').addEventListener('click', async function () {
+      const status = $('ai-status');
       const rvpId = select.value;
 
       try {
@@ -511,7 +544,7 @@
         const pack = await PackLoader.load(packInfo(rvpId));
         const text = buildPrompt(pack, rvpId, {
           kinds: selectedKinds(),
-          stage: document.getElementById('ai-stage').value
+          stage: $('ai-stage').value
         });
 
         download(text, 'zadani-pro-ai-' + rvpId + '.md');
@@ -521,11 +554,11 @@
       }
     });
 
-    document.getElementById('btn-ai-check').addEventListener('click', function () {
-      document.getElementById('ai-file').click();
+    $('btn-ai-check').addEventListener('click', function () {
+      $('ai-file').click();
     });
 
-    document.getElementById('ai-file').addEventListener('change', function (event) {
+    $('ai-file').addEventListener('change', function (event) {
       if (event.target.files[0]) {
         onCheck(event.target.files[0]);
       }
@@ -533,11 +566,23 @@
       event.target.value = '';
     });
 
-    document.getElementById('btn-ai-import').addEventListener('click', function () {
+    ['ai-target', 'ai-merge-subjects', 'ai-merge-chapters'].forEach(function (id) {
+      $(id).addEventListener('change', updatePreview);
+    });
+
+    $('btn-ai-import').addEventListener('click', function () {
       importChecked().catch(function (error) {
-        document.getElementById('ai-status').textContent = 'Import se nepodařil: ' + error.message;
+        $('ai-status').textContent = 'Import se nepodařil: ' + error.message;
       });
     });
+
+    $('btn-ai-undo').addEventListener('click', function () {
+      undoImport().catch(function (error) {
+        $('ai-status').textContent = 'Vrácení se nepodařilo: ' + error.message;
+      });
+    });
+
+    showUndo();
   }
 
   init();
