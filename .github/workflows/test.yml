@@ -1,0 +1,23 @@
+name: Testy
+
+on:
+  push:
+    paths:
+      - 'skola/rvp/**'
+  pull_request:
+    paths:
+      - 'skola/rvp/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Spustit testy
+        run: node --test skola/rvp/tests/*.test.js

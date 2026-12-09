@@ -1,0 +1,86 @@
+[hidden] {
+  display: none !important;
+}
+
+main > section {
+  border-top: 5px solid var(--tab-color, var(--primary));
+}
+
+main > section > h2 {
+  color: var(--tab-ink, var(--primary-dark));
+}
+
+#start {
+  --tab-color: #1d4e89;
+  --tab-ink: #14365f;
+}
+
+#ai-helper {
+  --tab-color: #7c3aed;
+  --tab-ink: #4c1d95;
+}
+
+#projects {
+  --tab-color: #475569;
+  --tab-ink: #1e293b;
+}
+
+#editor {
+  --tab-color: #0f766e;
+  --tab-ink: #134e4a;
+}
+
+details#school {
+  --tab-color: #0e7490;
+  --tab-bg: #ecfeff;
+  --tab-ink: #164e63;
+}
+
+details#topic-table {
+  --tab-color: #c2410c;
+  --tab-bg: #fff7ed;
+  --tab-ink: #7c2d12;
+}
+
+details#dashboard {
+  --tab-color: #15803d;
+  --tab-bg: #f0fdf4;
+  --tab-ink: #14532d;
+}
+
+details#overview {
+  --tab-color: #be185d;
+  --tab-bg: #fdf2f8;
+  --tab-ink: #831336;
+}
+
+.subject {
+  background: var(--tab-bg, var(--card));
+  border-left-color: var(--tab-color, var(--primary));
+}
+
+.subject > summary {
+  color: var(--tab-ink, var(--primary-dark));
+}
+
+.subject > summary::marker {
+  color: var(--tab-color, var(--primary));
+}
+
+.subject > summary:focus-visible,
+.node > summary:focus-visible {
+  outline: 2px solid var(--tab-color, var(--primary));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+button {
+  min-height: 2.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

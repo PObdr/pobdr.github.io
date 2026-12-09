@@ -1,7 +1,7 @@
 const Validator = (function () {
   const ZV_RULES = {
-    minPerGrade: { 1: 18, 2: 18, 3: 22, 4: 22, 5: 22, 6: 28, 7: 28, 8: 30, 9: 30 },
-    maxPerGrade: { 1: 22, 2: 22, 3: 26, 4: 26, 5: 26, 6: 30, 7: 30, 8: 32, 9: 32 },
+    min: { 1: 18, 2: 18, 3: 22, 4: 22, 5: 22, 6: 28, 7: 28, 8: 30, 9: 30 },
+    max: { 1: 22, 2: 22, 3: 26, 4: 26, 5: 26, 6: 30, 7: 30, 8: 32, 9: 32 },
     stageTotals: [
       { from: 1, to: 5, total: 118, label: '1. stupeň' },
       { from: 6, to: 9, total: 122, label: '2. stupeň' }
@@ -81,13 +81,20 @@ const Validator = (function () {
     ]
   };
 
-  const ZSS_RULES = {
+  const HOUR_RULES = {
+    'rvp-zv': ZV_RULES,
     'rvp-zss-1': ZSS_ONE,
     'rvp-zss-2': ZSS_TWO
   };
 
   function result(level, message) {
     return { level: level, message: message };
+  }
+
+  function topicWord(project, lower) {
+    const word = project.rvpId === 'rvp-pv' ? 'Integrovaný blok' : 'Učivo';
+
+    return lower ? word.toLowerCase() : word;
   }
 
   function gradeLimits(node) {
@@ -125,6 +132,36 @@ const Validator = (function () {
       .reduce(function (total, subject) {
         return total + (Number(subject.hours[grade]) || 0);
       }, 0);
+  }
+
+  function describeHours(rvpId) {
+    const rules = HOUR_RULES[rvpId];
+
+    if (!rules) {
+      return [];
+    }
+
+    const grades = Object.keys(rules.max).map(Number);
+    const lines = [];
+
+    lines.push('Týdenní hodiny celkem v ročníku (minimum–maximum): ' + grades.map(function (grade) {
+      return grade + '. ročník ' + rules.min[grade] + '–' + rules.max[grade];
+    }).join(', ') + '.');
+
+    lines.push('Součet hodin za stupeň: ' + rules.stageTotals.map(function (stage) {
+      return stage.label + ' přesně ' + stage.total;
+    }).join(', ') + '.');
+
+    rules.required.forEach(function (rule) {
+      const name = rule.area ? 'oblast ' + rule.area : (rule.label || rule.field);
+
+      lines.push(name + ': ročníky ' + rule.from + '–' + rule.to + ', minimálně ' + rule.min +
+        ' h týdně' + (rule.note ? ' (' + rule.note + ')' : '') + '.');
+    });
+
+    lines.push('Hodiny se hlídají podle hlavního oboru předmětu (první položka v "fields"), u oblastí podle oblasti tohoto oboru.');
+
+    return lines;
   }
 
   function checkChapters(project, pack) {
@@ -178,7 +215,7 @@ const Validator = (function () {
   }
 
   function checkZvHours(project) {
-    const messages = checkGradeLimits(project, { min: ZV_RULES.minPerGrade, max: ZV_RULES.maxPerGrade }, 9);
+    const messages = checkGradeLimits(project, ZV_RULES, 9);
 
     messages.push.apply(messages, checkStageTotals(project, ZV_RULES.stageTotals, 'error'));
 
@@ -197,7 +234,7 @@ const Validator = (function () {
   }
 
   function checkZssHours(project, pack) {
-    const rules = ZSS_RULES[project.rvpId];
+    const rules = HOUR_RULES[project.rvpId];
     const areaOfField = {};
     const messages = checkGradeLimits(project, rules, 10);
 
@@ -238,7 +275,7 @@ const Validator = (function () {
       messages.push.apply(messages, checkZvHours(project));
     }
 
-    if (ZSS_RULES[project.rvpId]) {
+    if (project.rvpId === 'rvp-zss-1' || project.rvpId === 'rvp-zss-2') {
       messages.push.apply(messages, checkZssHours(project, pack));
     }
 
@@ -278,14 +315,14 @@ const Validator = (function () {
 
     project.subjects.forEach(function (subject) {
       (subject.topics || []).forEach(function (topic) {
-        const name = subject.name + ' – ' + (topic.title || 'učivo bez názvu');
+        const name = subject.name + ' – ' + (topic.title || topicWord(project, true) + ' bez názvu');
 
         if (!topic.title) {
-          messages.push(result('warning', 'Učivo bez názvu v předmětu ' + subject.name));
+          messages.push(result('warning', topicWord(project) + ' bez názvu v předmětu ' + subject.name));
         }
 
         if (topic.outcomes.length === 0) {
-          messages.push(result('warning', name + ': učivo nenaplňuje žádný výstup'));
+          messages.push(result('warning', name + ': ' + topicWord(project, true) + ' nenaplňuje žádný výstup'));
         }
 
         if (gradesUsed && !topic.grade) {
@@ -353,6 +390,8 @@ const Validator = (function () {
   }
 
   return {
+    describeHours: describeHours,
+
     run: function (project, pack) {
       const messages = []
         .concat(checkChapters(project, pack))
