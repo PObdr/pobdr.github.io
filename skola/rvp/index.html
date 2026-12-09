@@ -6,6 +6,7 @@
   <title>Tvorba ŠVP podle nového RVP</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/tabs.css">
 </head>
 <body>
   <header>
@@ -49,7 +50,7 @@
       </select>
 
       <button id="btn-import-npi" type="button">Importovat ŠVP z modelu NPI</button>
-      <p id="import-status"></p>
+      <p id="import-status" role="status"></p>
     </section>
 
     <section id="ai-helper">
@@ -60,7 +61,7 @@
         <li>Otevřete stáhnutý soubor, doplňte údaje o škole a celé zadání vložte do AI s velkým kontextem (jako přílohu nebo jako text).</li>
         <li>Odpověď AI uložte do souboru s příponou .svp.json (pouze samotný JSON).</li>
         <li>Soubor zkontrolujte tlačítkem níže: ukáže neznámé kódy, porušená pravidla hodin a pokrytí výstupů.</li>
-        <li>Po kontrole zvolte cíl (nový projekt nebo přidání do existujícího projektu stejného RVP) a klikněte na Importovat. Pak ŠVP upravte a exportujte.</li>
+        <li>Po kontrole zvolte cíl (nový projekt nebo přidání do existujícího projektu stejného RVP), způsob sloučení, prohlédněte si náhled a klikněte na Importovat. Poslední import lze vrátit.</li>
       </ol>
 
       <p>Seznam výstupů pro celé základní vzdělávání je velmi dlouhý. Když se do AI nevejde, stáhněte zadání zvlášť pro 1. a 2. stupeň nebo jen pro vybrané druhy výstupů a požádejte AI o částečné ŠVP (scope partial). Takové části pak můžete postupně přidávat do jednoho projektu.</p>
@@ -84,14 +85,33 @@
       <button id="btn-ai-check" type="button">Zkontrolovat JSON od AI</button>
       <input id="ai-file" type="file" accept=".json" hidden>
 
-      <p id="ai-status"></p>
+      <p id="ai-status" role="status"></p>
       <ul id="ai-report"></ul>
 
       <div id="ai-import" hidden>
         <label for="ai-target">Cíl importu</label>
         <select id="ai-target"></select>
+
+        <div id="ai-options">
+          <label for="ai-merge-subjects">Předměty se stejným názvem</label>
+          <select id="ai-merge-subjects">
+            <option value="merge">Sloučit s existujícím předmětem</option>
+            <option value="separate">Přidat jako samostatný předmět</option>
+          </select>
+
+          <label for="ai-merge-chapters">Kapitoly</label>
+          <select id="ai-merge-chapters">
+            <option value="empty">Doplňit jen prázdné kapitoly</option>
+            <option value="overwrite">Přepsat kapitolami z importu</option>
+            <option value="skip">Kapitoly nepřebírat</option>
+          </select>
+        </div>
+
+        <p id="ai-preview" role="status"></p>
         <button id="btn-ai-import" type="button">Importovat zkontrolovaný soubor</button>
       </div>
+
+      <button id="btn-ai-undo" type="button" hidden></button>
     </section>
 
     <section id="projects">
@@ -103,12 +123,12 @@
       <button id="btn-backup" type="button">Zálohovat všechny projekty</button>
       <button id="btn-restore" type="button">Obnovit ze zálohy</button>
       <input id="file-restore" type="file" accept=".json" hidden>
-      <p id="backup-status"></p>
+      <p id="backup-status" role="status"></p>
     </section>
 
     <section id="editor" hidden>
       <h2 id="project-title"></h2>
-      <p id="save-state"></p>
+      <p id="save-state" role="status"></p>
 
       <details id="school" class="subject">
         <summary>Údaje o škole z registrů (ARES, rejstřík škol)</summary>
@@ -174,6 +194,7 @@
   <script src="js/storage.js"></script>
   <script src="js/pack-loader.js"></script>
   <script src="js/validator.js"></script>
+  <script src="js/merge.js"></script>
   <script src="js/exporter.js"></script>
   <script src="js/app.js"></script>
   <script src="js/overview.js"></script>
