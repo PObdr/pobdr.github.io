@@ -3,6 +3,21 @@ const NpiImport = (function () {
   const CODE_SOURCE = '[A-Z]{3}-[A-Z0-9]{3}-\\d{3}-[A-Z]{2}\\d-\\d{3}';
   const CODE_ALL = new RegExp(CODE_SOURCE, 'g');
   const CODE_ONE = new RegExp('^' + CODE_SOURCE + '$');
+  const DOCX_CODE_ALL = /[A-Z]{2,4}-[A-Z0-9]{2,4}-\d{3}-[A-Z]{2}\d-\d{3}/g;
+
+  const DOCX_THEMES = [
+    { file: '2025-tematicky-rozumime-si-1-3roc.docx', title: 'Rozumíme si', range: '1.–3. ročník' },
+    { file: '2025-tematicky-to-jsem-ja-tady-a-ted-1-3roc.docx', title: 'To jsem já tady a teď', range: '1.–3. ročník' },
+    { file: '2025-tematicky-jak-spolu-zijeme-1-3roc.docx', title: 'Jak spolu žijeme', range: '1.–3. ročník' },
+    { file: '2025-tematicky-co-objevim-za-dvermi-1-3roc.docx', title: 'Co objevím za dveřmi', range: '1.–3. ročník' },
+    { file: '2025-tematicky-moje-zivotni-cesta-4-5roc.docx', title: 'Moje životní cesta', range: '4.–5. ročník' },
+    { file: '2025-tematicky-my-ve-svete-komunikace-informacii-a-medii-4-5roc.docx', title: 'My ve světě komunikace, informací a médií', range: '4.–5. ročník' },
+    { file: '2025-tematicky-spoluvytvarim-udrzitelny-svet-4-5roc.docx', title: 'Spoluvytvářím udržitelný svět', range: '4.–5. ročník' },
+    { file: '2025-tematicky-svet-ve-kterem-chci-zit-4-5roc.docx', title: 'Svět, ve kterém chci žít', range: '4.–5. ročník' }
+  ];
+  const PRIRODA_FILE = '2025-integrovany-priroda-a-ja-2st.docx';
+  const PRIRODA_NAME = 'Příroda a já';
+  const PRIRODA_WARNING = 'Bez zdrojového souboru s učivem (jen hodiny): ' + PRIRODA_NAME;
 
   function spec(files, title) {
     return { files: files, title: title || '' };
@@ -235,7 +250,7 @@ const NpiImport = (function () {
       s2: [spec(['3689-2025-integrovany-osobnostni-rozvoj-zdravi-a-bezpeci-2st.xlsx'])]
     },
     bare('Umění', /^umeni/),
-    bare('Příroda a já', /priroda a ja/),
+    bare(PRIRODA_NAME, /priroda a ja/),
     bare('Společnost', /^spolecnost/),
     bare('Český jazyk a literatura', /^cesky jazyk(?!.*souvislost)/),
     bare('Anglický jazyk', /^anglick/),
@@ -582,6 +597,280 @@ const NpiImport = (function () {
     return result.value.trim();
   }
 
+  function buildCodeIndex(byCode) {
+    const index = {};
+
+    Object.keys(byCode).forEach(function (code) {
+      const part = code.split('-');
+      const key = part[1] + '|' + part[3] + '|' + part[4];
+
+      index[key] = index[key] === undefined ? code : null;
+    });
+
+    return index;
+  }
+
+  function resolveCode(code, byCode, index) {
+    if (byCode[code]) {
+      return code;
+    }
+
+    const part = code.split('-');
+
+    return index[part[1] + '|' + part[3] + '|' + part[4]] || null;
+  }
+
+  function collectCodes(text, byCode, index, missing) {
+    const found = [];
+
+    (text.match(DOCX_CODE_ALL) || []).forEach(function (raw) {
+      const code = resolveCode(raw, byCode, index);
+
+      if (!code) {
+        missing[raw] = true;
+      } else if (found.indexOf(code) < 0) {
+        found.push(code);
+      }
+    });
+
+    return found;
+  }
+
+  function rowText(row) {
+    return Array.from(row.children).map(function (cell) {
+      return cell.textContent;
+    }).join(' ');
+  }
+
+  async function fetchDocument(file) {
+    const buffer = await fetchBuffer([file]);
+
+    if (!buffer) {
+      return null;
+    }
+
+    const result = await mammoth.convertToHtml({ arrayBuffer: buffer }, {
+      convertImage: mammoth.images.imgElement(function () {
+        return Promise.resolve({ src: '' });
+      })
+    });
+
+    return new DOMParser().parseFromString(result.value, 'text/html');
+  }
+
+  function parseThemeTopics(doc, byCode, index, missing) {
+    const groups = {};
+    const order = [];
+
+    doc.querySelectorAll('tr').forEach(function (row) {
+      collectCodes(rowText(row), byCode, index, missing).forEach(function (code) {
+        const outcome = byCode[code];
+        const title = outcome.kind === 'area'
+          ? (outcome.field || outcome.area)
+          : PackLoader.kindTitles[outcome.kind];
+
+        if (!groups[title]) {
+          groups[title] = [];
+          order.push(title);
+        }
+
+        if (groups[title].indexOf(code) < 0) {
+          groups[title].push(code);
+        }
+      });
+    });
+
+    return order.map(function (title) {
+      return { title: title, codes: groups[title] };
+    });
+  }
+
+  function finalizeSubject(subject, byCode) {
+    const all = [];
+    const counts = {};
+    let main = '';
+
+    subject.topics.forEach(function (topic) {
+      topic.outcomes.forEach(function (code) {
+        if (all.indexOf(code) < 0) {
+          all.push(code);
+        }
+      });
+    });
+
+    all.forEach(function (code) {
+      const outcome = byCode[code];
+      const key = keyOf(outcome);
+
+      if (subject.fields.indexOf(key) < 0) {
+        subject.fields.push(key);
+      }
+
+      if (outcome.kind === 'area') {
+        counts[key] = (counts[key] || 0) + 1;
+
+        if (!main || counts[key] > counts[main]) {
+          main = key;
+        }
+      }
+    });
+
+    if (main) {
+      subject.fields.splice(subject.fields.indexOf(main), 1);
+      subject.fields.unshift(main);
+    }
+
+    subject.outcomes = all;
+    subject.field = main ? main.split('|')[2] : '';
+
+    return subject;
+  }
+
+  function indexPack(pack) {
+    const byCode = {};
+
+    pack.outcomes.forEach(function (outcome) {
+      byCode[outcome.code] = outcome;
+    });
+
+    return byCode;
+  }
+
+  async function importThematic(report, stages) {
+    if (stages.indexOf(1) < 0) {
+      throw new Error('Tematický model je zatím k dispozici jen pro 1. stupeň.');
+    }
+
+    const pack = await PackLoader.load(packInfo('rvp-zv'));
+    const byCode = indexPack(pack);
+    const index = buildCodeIndex(byCode);
+    const missing = {};
+    const warnings = [];
+    const subjects = [];
+
+    for (const theme of DOCX_THEMES) {
+      report('Načítám tematický celek: ' + theme.title + '…');
+
+      const doc = await fetchDocument(theme.file);
+
+      if (!doc) {
+        warnings.push('Nenalezen soubor: ' + theme.file);
+        continue;
+      }
+
+      const slug = normalize(theme.title).replace(/[^a-z]+/g, '-').slice(0, 14);
+      const topics = parseThemeTopics(doc, byCode, index, missing).map(function (group, number) {
+        return {
+          id: 'topic-' + slug + '-' + String(number + 1).padStart(3, '0'),
+          title: group.title,
+          grade: '',
+          outcomes: group.codes
+        };
+      });
+
+      subjects.push(finalizeSubject({
+        name: theme.title + ' (' + theme.range + ')',
+        hours: {},
+        fields: [],
+        topics: topics,
+        outcomes: [],
+        field: ''
+      }, byCode));
+    }
+
+    if (Object.keys(missing).length > 0) {
+      warnings.push('Nerozpoznané kódy ve zdroji (přeskočeno): ' + Object.keys(missing).join(', '));
+    }
+
+    return {
+      project: {
+        id: 'svp-' + Date.now(),
+        name: 'Tematický model NPI (1. stupeň)',
+        rvpId: 'rvp-zv',
+        rvpVersion: pack.version,
+        scope: 'partial',
+        chapters: {},
+        subjects: subjects,
+        createdAt: new Date().toISOString()
+      },
+      warnings: warnings
+    };
+  }
+
+  async function fillPriroda(subject, byCode, report, warnings) {
+    report('Načítám karty předmětu ' + PRIRODA_NAME + '…');
+
+    const doc = await fetchDocument(PRIRODA_FILE);
+
+    if (!doc) {
+      warnings.push('Nenalezen soubor: ' + PRIRODA_FILE);
+      return;
+    }
+
+    const index = buildCodeIndex(byCode);
+    const missing = {};
+    const cards = {};
+    const order = [];
+
+    doc.querySelectorAll('table').forEach(function (table) {
+      const rows = Array.from(table.querySelectorAll('tr'));
+      const head = rows.length > 0
+        ? rows[0].textContent.replace(/\s+/g, ' ').trim().match(/^(\d)\.\s*ročník\s*[–-]\s*karta\s*#?(\d)/)
+        : null;
+
+      if (!head) {
+        return;
+      }
+
+      const key = head[1] + '|' + head[2];
+
+      if (!cards[key]) {
+        cards[key] = { grade: Number(head[1]), number: Number(head[2]), title: '', codes: [] };
+        order.push(key);
+      }
+
+      if (!cards[key].title && rows[1] && rows[1].children[0]) {
+        cards[key].title = rows[1].children[0].textContent.replace(/\s+/g, ' ').trim();
+      }
+
+      collectCodes(table.textContent, byCode, index, missing).forEach(function (code) {
+        if (cards[key].codes.indexOf(code) < 0) {
+          cards[key].codes.push(code);
+        }
+      });
+    });
+
+    const sorted = order.map(function (key) {
+      return cards[key];
+    }).sort(function (a, b) {
+      return a.grade - b.grade || a.number - b.number;
+    });
+
+    if (sorted.length === 0) {
+      warnings.push('V souboru ' + PRIRODA_FILE + ' nebyly nalezeny žádné karty.');
+      return;
+    }
+
+    subject.topics = sorted.map(function (card, number) {
+      return {
+        id: 'topic-priroda-a-ja-' + String(number + 1).padStart(3, '0'),
+        title: 'Karta ' + card.number + ': ' + card.title,
+        grade: String(card.grade),
+        outcomes: card.codes
+      };
+    });
+
+    finalizeSubject(subject, byCode);
+
+    if (warnings.indexOf(PRIRODA_WARNING) >= 0) {
+      warnings.splice(warnings.indexOf(PRIRODA_WARNING), 1);
+    }
+
+    if (Object.keys(missing).length > 0) {
+      warnings.push('Příroda a já, nerozpoznané kódy (přeskočeno): ' + Object.keys(missing).join(', '));
+    }
+  }
+
   function splitSchoolText(text) {
     const marker = 'Popis školy';
     const first = text.indexOf(marker);
@@ -622,19 +911,19 @@ const NpiImport = (function () {
   }
 
   async function run(report, options) {
+    if (options.model === 'tematicky') {
+      return importThematic(report, options.stages);
+    }
+
     const model = MODELS[options.model];
     const stages = options.stages;
     const warnings = [];
     const pack = await PackLoader.load(packInfo('rvp-zv'));
-    const byCode = {};
+    const byCode = indexPack(pack);
     const upData = {};
     const hoursByLabel = {};
     const extraRows = [];
     const subjects = [];
-
-    pack.outcomes.forEach(function (outcome) {
-      byCode[outcome.code] = outcome;
-    });
 
     for (const stage of stages) {
       report('Načítám učební plán ' + stage + '. stupně…');
@@ -702,6 +991,14 @@ const NpiImport = (function () {
       }
 
       subjects.push(buildSubject(entry, hours, groups, byCode));
+    }
+
+    const priroda = subjects.find(function (subject) {
+      return subject.name === PRIRODA_NAME;
+    });
+
+    if (priroda && stages.indexOf(2) >= 0 && options.model === 'integrovany') {
+      await fillPriroda(priroda, byCode, report, warnings);
     }
 
     extraRows.forEach(function (row) {
@@ -777,6 +1074,8 @@ const NpiImport = (function () {
     parseTopicRows: parseTopicRows,
     parseSubjectName: parseSubjectName,
     buildSubject: buildSubject,
+    buildCodeIndex: buildCodeIndex,
+    resolveCode: resolveCode,
     normalize: normalize,
     MODELS: MODELS
   };
