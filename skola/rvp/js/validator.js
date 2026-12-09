@@ -46,6 +46,46 @@ const Validator = (function () {
     ]
   };
 
+  const ZSS_ONE = {
+    min: { 1: 20, 2: 20, 3: 21, 4: 21, 5: 22, 6: 22, 7: 25, 8: 25, 9: 27, 10: 27 },
+    max: { 1: 22, 2: 22, 3: 26, 4: 26, 5: 26, 6: 30, 7: 30, 8: 32, 9: 32, 10: 32 },
+    stageTotals: [
+      { from: 1, to: 6, total: 135, label: '1. stupeň (1.–6. ročník)' },
+      { from: 7, to: 10, total: 114, label: '2. stupeň (7.–10. ročník)' }
+    ],
+    required: [
+      { field: 'Čtení a psaní', from: 1, to: 10, min: 2 },
+      { field: 'Komunikační výchova', from: 1, to: 10, min: 1 },
+      { field: 'Matematika', from: 1, to: 10, min: 1 },
+      { field: 'Informatika', from: 4, to: 10, min: 1 },
+      { area: 'Člověk a jeho svět', from: 1, to: 6, min: 1 },
+      { field: 'Tělesná výchova', from: 1, to: 10, min: 3 },
+      { area: 'Člověk, jeho osobnost a svět práce', from: 1, to: 10, min: 3 }
+    ]
+  };
+
+  const ZSS_TWO = {
+    min: { 1: 18, 2: 18, 3: 18, 4: 18, 5: 18, 6: 18, 7: 18, 8: 18, 9: 18, 10: 18 },
+    max: { 1: 24, 2: 24, 3: 24, 4: 24, 5: 24, 6: 24, 7: 24, 8: 24, 9: 24, 10: 24 },
+    stageTotals: [
+      { from: 1, to: 10, total: 210, label: '1.–10. ročník' }
+    ],
+    required: [
+      { field: 'Rozumová výchova', from: 1, to: 10, min: 1 },
+      { field: 'Komunikační výchova', from: 1, to: 10, min: 1 },
+      { area: 'Člověk a jeho svět', from: 1, to: 10, min: 1 },
+      { field: 'Hudební výchova', from: 1, to: 10, min: 1 },
+      { field: 'Výtvarná výchova', from: 1, to: 10, min: 1 },
+      { field: 'Tělesná výchova', from: 1, to: 10, min: 3 },
+      { area: 'Člověk, jeho osobnost a svět práce', from: 1, to: 10, min: 3 }
+    ]
+  };
+
+  const ZSS_RULES = {
+    'rvp-zss-1': ZSS_ONE,
+    'rvp-zss-2': ZSS_TWO
+  };
+
   function result(level, message) {
     return { level: level, message: message };
   }
@@ -58,7 +98,11 @@ const Validator = (function () {
     }
 
     const max = Number(match[1]);
-    const min = /2\. stupeň/.test(node) ? 6 : 1;
+    let min = /2\. stupeň/.test(node) ? 6 : 1;
+
+    if (/^Díl I\s*[–-]/.test(node) && max === 10) {
+      min = 7;
+    }
 
     return { min: Math.min(min, max), max: max };
   }
@@ -67,6 +111,16 @@ const Validator = (function () {
     return project.subjects
       .filter(function (subject) {
         return !field || subject.field === field;
+      })
+      .reduce(function (total, subject) {
+        return total + (Number(subject.hours[grade]) || 0);
+      }, 0);
+  }
+
+  function hoursInArea(project, grade, area, areaOfField) {
+    return project.subjects
+      .filter(function (subject) {
+        return areaOfField[subject.field] === area;
       })
       .reduce(function (total, subject) {
         return total + (Number(subject.hours[grade]) || 0);
@@ -87,24 +141,28 @@ const Validator = (function () {
     return messages;
   }
 
-  function checkZvHours(project) {
+  function checkGradeLimits(project, limits, lastGrade) {
     const messages = [];
 
-    for (let grade = 1; grade <= 9; grade++) {
+    for (let grade = 1; grade <= lastGrade; grade++) {
       const sum = hoursIn(project, grade);
-      const min = ZV_RULES.minPerGrade[grade];
-      const max = ZV_RULES.maxPerGrade[grade];
 
-      if (sum < min) {
-        messages.push(result('error', grade + '. ročník: ' + sum + ' h týdně, minimum je ' + min + ' h'));
+      if (sum < limits.min[grade]) {
+        messages.push(result('error', grade + '. ročník: ' + sum + ' h týdně, minimum je ' + limits.min[grade] + ' h'));
       }
 
-      if (sum > max) {
-        messages.push(result('error', grade + '. ročník: ' + sum + ' h týdně, maximum je ' + max + ' h'));
+      if (sum > limits.max[grade]) {
+        messages.push(result('error', grade + '. ročník: ' + sum + ' h týdně, maximum je ' + limits.max[grade] + ' h'));
       }
     }
 
-    ZV_RULES.stageTotals.forEach(function (stage) {
+    return messages;
+  }
+
+  function checkStageTotals(project, stages, level) {
+    const messages = [];
+
+    stages.forEach(function (stage) {
       let sum = 0;
 
       for (let grade = stage.from; grade <= stage.to; grade++) {
@@ -112,9 +170,17 @@ const Validator = (function () {
       }
 
       if (sum !== stage.total) {
-        messages.push(result('error', stage.label + ': součet hodin je ' + sum + ', má být přesně ' + stage.total));
+        messages.push(result(level, stage.label + ': součet hodin je ' + sum + ', má být přesně ' + stage.total));
       }
     });
+
+    return messages;
+  }
+
+  function checkZvHours(project) {
+    const messages = checkGradeLimits(project, { min: ZV_RULES.minPerGrade, max: ZV_RULES.maxPerGrade }, 9);
+
+    messages.push.apply(messages, checkStageTotals(project, ZV_RULES.stageTotals, 'error'));
 
     ZV_RULES.required.forEach(function (rule) {
       for (let grade = rule.from; grade <= rule.to; grade++) {
@@ -122,6 +188,37 @@ const Validator = (function () {
           messages.push(result(
             rule.level,
             rule.label + ' (' + grade + '. ročník): ' + rule.note
+          ));
+        }
+      }
+    });
+
+    return messages;
+  }
+
+  function checkZssHours(project, pack) {
+    const rules = ZSS_RULES[project.rvpId];
+    const areaOfField = {};
+    const messages = checkGradeLimits(project, rules, 10);
+
+    pack.outcomes.forEach(function (outcome) {
+      if (outcome.kind === 'area' && !areaOfField[outcome.field]) {
+        areaOfField[outcome.field] = outcome.area;
+      }
+    });
+
+    messages.push.apply(messages, checkStageTotals(project, rules.stageTotals, 'warning'));
+
+    rules.required.forEach(function (rule) {
+      for (let grade = rule.from; grade <= rule.to; grade++) {
+        const hours = rule.area
+          ? hoursInArea(project, grade, rule.area, areaOfField)
+          : hoursIn(project, grade, rule.field);
+
+        if (hours < rule.min) {
+          messages.push(result(
+            'error',
+            (rule.area || rule.field) + ' (' + grade + '. ročník): minimálně ' + rule.min + ' h týdně'
           ));
         }
       }
@@ -139,6 +236,10 @@ const Validator = (function () {
 
     if (project.rvpId === 'rvp-zv') {
       messages.push.apply(messages, checkZvHours(project));
+    }
+
+    if (ZSS_RULES[project.rvpId]) {
+      messages.push.apply(messages, checkZssHours(project, pack));
     }
 
     (pack.hourRules || []).forEach(function (rule) {

@@ -37,6 +37,18 @@ const PackLoader = (function () {
     return id === 'rvp-pv' ? CHAPTERS_PRESCHOOL : CHAPTERS_SCHOOL;
   }
 
+  function partOf(node) {
+    if (/^Díl II\b/.test(node)) {
+      return 'II';
+    }
+
+    if (/^Díl I\b/.test(node)) {
+      return 'I';
+    }
+
+    return '';
+  }
+
   function clean(value) {
     return String(value == null ? '' : value)
       .replace(/[\u00a0\u202f]/g, ' ')
@@ -108,6 +120,12 @@ const PackLoader = (function () {
         outcomes = outcomes.concat(parseSheet(workbook.Sheets[sheet.name], sheet.kind));
       }
     });
+
+    if (info.part) {
+      outcomes = outcomes.filter(function (outcome) {
+        return partOf(outcome.node) === info.part;
+      });
+    }
 
     return {
       id: info.id,
