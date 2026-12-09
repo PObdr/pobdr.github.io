@@ -211,7 +211,7 @@ const TopicTable = (function () {
     bar.appendChild(button('Smazat vybrané', function () {
       const picked = selectedTopics(subject);
 
-      if (picked.length === 0 || !window.confirm('Opravdu smazat ' + picked.length + ' vybraných učiv?')) {
+      if (picked.length === 0 || !window.confirm('Opravdu smazat ' + picked.length + ' vybraných položek?')) {
         return;
       }
 
@@ -259,7 +259,7 @@ const TopicTable = (function () {
     });
 
     search.type = 'text';
-    search.placeholder = 'Hledat v učivě nebo kódech výstupů';
+    search.placeholder = term('searchTopics');
     search.value = filterText;
     search.addEventListener('change', function () {
       filterText = search.value;
@@ -295,6 +295,7 @@ const TopicTable = (function () {
     const all = document.createElement('input');
 
     all.type = 'checkbox';
+    all.setAttribute('aria-label', 'Vybrat vše');
     all.addEventListener('change', function () {
       topics.forEach(function (topic) {
         if (all.checked) {
@@ -312,7 +313,7 @@ const TopicTable = (function () {
     allCell.appendChild(all);
     head.appendChild(allCell);
 
-    ['Ročník', 'Učivo', 'Výstupy', 'Akce'].forEach(function (title) {
+    ['Ročník', term('topic'), 'Výstupy', 'Akce'].forEach(function (title) {
       head.appendChild(element('th', title));
     });
 
@@ -324,14 +325,14 @@ const TopicTable = (function () {
     wrap.style.overflowX = 'auto';
     wrap.appendChild(table);
 
-    root.appendChild(element('p', 'Zobrazeno učiv: ' + topics.length + ' z ' + subject.topics.length +
+    root.appendChild(element('p', 'Zobrazeno položek: ' + topics.length + ' z ' + subject.topics.length +
       ', vybráno: ' + selectedTopics(subject).length + '.'));
     renderBulk(subject, root);
     root.appendChild(wrap);
 
     const actions = element('div', '', 'adder');
 
-    actions.appendChild(button('Přidat učivo', function () {
+    actions.appendChild(button(term('addTopic'), function () {
       const topic = createTopic();
 
       if (/^\d+$/.test(filterGrade)) {

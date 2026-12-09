@@ -85,7 +85,7 @@ const Exporter = (function () {
   }
 
   function topicRows(project, byCode) {
-    const rows = [['Předmět', 'Ročník', 'Učivo', 'Kódy výstupů', 'Počet výstupů', 'Znění výstupů']];
+    const rows = [['Předmět', 'Ročník', term('topic'), 'Kódy výstupů', 'Počet výstupů', 'Znění výstupů']];
 
     project.subjects.forEach(function (subject) {
       subject.topics.forEach(function (topic) {
@@ -147,7 +147,7 @@ const Exporter = (function () {
       XLSX.utils.book_append_sheet(workbook, sheet(planRows(project), [30, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]), 'Učební plán');
     }
 
-    XLSX.utils.book_append_sheet(workbook, sheet(topicRows(project, byCode), [25, 8, 40, 30, 10, 80]), 'Učivo');
+    XLSX.utils.book_append_sheet(workbook, sheet(topicRows(project, byCode), [25, 8, 40, 30, 10, 80]), term('topicsSheet'));
     XLSX.utils.book_append_sheet(workbook, sheet(outcomeRows(project, pack), [22, 18, 25, 25, 22, 80, 10, 60]), 'Výstupy');
     XLSX.utils.book_append_sheet(workbook, sheet(chapterRows(project, pack), [30, 100]), 'Kapitoly');
 
@@ -165,7 +165,10 @@ const Exporter = (function () {
     parts.push('table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1.5rem; }');
     parts.push('th, td { border: 1px solid #999; padding: 0.3rem 0.5rem; text-align: left; vertical-align: top; }');
     parts.push('h2 { page-break-after: avoid; }');
+    parts.push('@page { margin: 15mm; }');
+    parts.push('@media print { .noprint { display: none; } body { max-width: none; margin: 0; } tr { page-break-inside: avoid; } th { background: #eee; } }');
     parts.push('</style></head><body>');
+    parts.push('<button class="noprint" onclick="window.print()">Vytisknout nebo uložit jako PDF</button>');
     parts.push('<h1>' + escapeHtml(project.name) + '</h1>');
 
     pack.chapters.forEach(function (chapter) {
@@ -193,7 +196,7 @@ const Exporter = (function () {
 
     project.subjects.forEach(function (subject) {
       parts.push('<h2>' + escapeHtml(subject.name) + '</h2>');
-      parts.push('<table><tr><th>Ročník</th><th>Učivo</th><th>Výstupy</th></tr>');
+      parts.push('<table><tr><th>Ročník</th><th>' + escapeHtml(term('topic')) + '</th><th>Výstupy</th></tr>');
 
       subject.topics.forEach(function (topic) {
         parts.push('<tr><td>' + escapeHtml(topic.grade) + '</td><td>' + escapeHtml(topic.title) +
