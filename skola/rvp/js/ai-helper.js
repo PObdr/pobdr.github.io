@@ -26,8 +26,8 @@
       'Povinně od 1. do 10. ročníku: Rozumová výchova, Komunikační výchova, Člověk a jeho svět (obor Smyslová výchova), Hudební výchova, Výtvarná výchova, Tělesná výchova (min. 3 h týdně), oblast Člověk, jeho osobnost a svět práce (min. 3 h týdně dohromady za obory Osobnostní a sociální výchova a Pracovní činnosti).'
     ],
     'rvp-pv': [
-      'Předkolské vzdělávání nemá učební plán ani hodiny po ročnících: "hours" nech prázdné ({}) a "grade" u učiva nech prázdné ("").',
-      'Položky "subjects" odpovídají třídam nebo skupinám integrovaných bloků; "topics" jsou integrované bloky (název bloku, jeho smysl a účel popiš do názvu nebo do kapitoly Vzdělávací obsah) a v "outcomes" mají očekávané výsledky učení, ke kterým blok směřuje.'
+      'Předškolní vzdělávání nemá učební plán ani hodiny po ročnících: "hours" nech prázdné ({}) a "grade" u učiva nech prázdné ("").',
+      'Položky "subjects" odpovídají třídám nebo skupinám integrovaných bloků; "topics" jsou integrované bloky (název bloku, jeho smysl a účel popiš do názvu nebo do kapitoly Vzdělávací obsah) a v "outcomes" mají očekávané výsledky učení, ke kterým blok směřuje.'
     ]
   };
 
