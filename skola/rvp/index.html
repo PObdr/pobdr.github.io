@@ -55,6 +55,13 @@
     <section id="projects">
       <h2>Uložené projekty</h2>
       <ul id="project-list"></ul>
+
+      <h3>Záloha</h3>
+      <p>Projekty jsou uloženy jen v tomto prohlížeči. Zálohu si uložte do souboru a po přechodu na jiný počítač ji zde obnovte.</p>
+      <button id="btn-backup" type="button">Zálohovat všechny projekty</button>
+      <button id="btn-restore" type="button">Obnovit ze zálohy</button>
+      <input id="file-restore" type="file" accept=".json" hidden>
+      <p id="backup-status"></p>
     </section>
 
     <section id="editor" hidden>
@@ -133,5 +140,6 @@
   <script src="js/npi-import.js"></script>
   <script src="js/school-data.js"></script>
   <script src="js/topic-table.js"></script>
+  <script src="js/backup.js"></script>
 </body>
 </html>
