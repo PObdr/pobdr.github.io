@@ -47,6 +47,26 @@ const Exporter = (function () {
       .replace(/>/g, '&gt;');
   }
 
+  function confirmExport(project, pack) {
+    const errors = Validator.run(project, pack).filter(function (message) {
+      return message.level === 'error';
+    });
+
+    if (errors.length === 0) {
+      return true;
+    }
+
+    const sample = errors.slice(0, 5).map(function (message) {
+      return '• ' + message.message;
+    }).join('\n');
+
+    return window.confirm(
+      'Kontrola ŠVP našla chyby (' + errors.length + '):\n' + sample +
+      (errors.length > 5 ? '\n…' : '') +
+      '\n\nChcete přesto exportovat?'
+    );
+  }
+
   function sheet(rows, widths) {
     const ws = XLSX.utils.aoa_to_sheet(rows);
 
@@ -140,6 +160,10 @@ const Exporter = (function () {
   }
 
   function toXlsx(project, pack) {
+    if (!confirmExport(project, pack)) {
+      return;
+    }
+
     const workbook = XLSX.utils.book_new();
     const byCode = indexOutcomes(pack);
 
@@ -155,6 +179,10 @@ const Exporter = (function () {
   }
 
   function toHtml(project, pack) {
+    if (!confirmExport(project, pack)) {
+      return;
+    }
+
     const covered = coverage(project);
     const parts = [];
 

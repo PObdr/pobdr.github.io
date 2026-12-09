@@ -314,7 +314,7 @@
         localStorage.removeItem(UNDO_KEY);
       }
     } catch (error) {
-      // Újložiště může být zakázané, vrácení pak není k dispozici.
+      // Úložiště může být zakázané, vrácení pak není k dispozici.
     }
 
     showUndo();
