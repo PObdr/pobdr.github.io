@@ -16,11 +16,33 @@ const packs = [
     xlsx: 'data/Předškolní vzdělávání.xlsx'
   },
   {
+    id: 'rvp-zss-1',
+    title: 'RVP ZŠS – Díl I (středně těžké mentální postižení)',
+    xlsx: 'data/Základní škola speciální.xlsx',
+    part: 'I'
+  },
+  {
+    id: 'rvp-zss-2',
+    title: 'RVP ZŠS – Díl II (těžké mentální postižení)',
+    xlsx: 'data/Základní škola speciální.xlsx',
+    part: 'II'
+  },
+  {
     id: 'rvp-zss',
-    title: 'RVP ZŠS – základní škola speciální',
-    xlsx: 'data/Základní škola speciální.xlsx'
+    title: 'RVP ZŠS – oba díly (starší projekty)',
+    xlsx: 'data/Základní škola speciální.xlsx',
+    hidden: true
   }
 ];
+
+const TERMS = {
+  topic: ['Učivo', 'Integrovaný blok'],
+  newTopic: ['Nové učivo', 'Nový integrovaný blok'],
+  addTopic: ['Přidat učivo', 'Přidat integrovaný blok'],
+  removeTopic: ['Odstranit učivo', 'Odstranit integrovaný blok'],
+  topicName: ['Název učiva', 'Název integrovaného bloku'],
+  subjectTopics: ['Učivo předmětu', 'Integrované bloky předmětu']
+};
 
 function $(id) {
   return document.getElementById(id);
@@ -44,6 +66,12 @@ function packInfo(id) {
   return packs.find(function (pack) {
     return pack.id === id;
   });
+}
+
+function term(key) {
+  const preschool = Boolean(currentProject) && currentProject.rvpId === 'rvp-pv';
+
+  return TERMS[key][preschool ? 1 : 0];
 }
 
 function saveSoon() {
@@ -228,9 +256,18 @@ function renderChapters() {
 }
 
 function renderHours(subject, container) {
+  if (gradeMax === 0) {
+    container.appendChild(element(
+      'p',
+      'Tato část RVP nemá hodinovou dotaci po ročnících.',
+      'warning'
+    ));
+    return;
+  }
+
   const row = element('div', '', 'hours');
 
-  for (let grade = 1; grade <= 9; grade++) {
+  for (let grade = 1; grade <= gradeMax; grade++) {
     const label = element('label', grade + '. r.', 'hour');
     const input = document.createElement('input');
 
@@ -332,17 +369,17 @@ function renderTopicCard(subject, topic, onChange, onRemove) {
   const summary = element('summary');
   const title = document.createElement('input');
   const picker = element('div', '', 'picker');
-  const remove = element('button', 'Odstranit učivo', 'danger');
+  const remove = element('button', term('removeTopic'), 'danger');
   let built = false;
 
   function updateSummary() {
-    summary.textContent = (topic.title || 'Nové učivo') +
+    summary.textContent = (topic.title || term('newTopic')) +
       (topic.grade ? ' – ' + topic.grade + '. ročník' : '') +
       ' (výstupů: ' + topic.outcomes.length + ')';
   }
 
   title.value = topic.title;
-  title.placeholder = 'Název učiva';
+  title.placeholder = term('topicName');
   title.addEventListener('input', function () {
     topic.title = title.value;
     updateSummary();
@@ -350,7 +387,7 @@ function renderTopicCard(subject, topic, onChange, onRemove) {
   });
 
   card.appendChild(summary);
-  card.appendChild(element('label', 'Učivo'));
+  card.appendChild(element('label', term('topic')));
   card.appendChild(title);
 
   if (gradeMax > 0) {
@@ -378,7 +415,7 @@ function renderTopicCard(subject, topic, onChange, onRemove) {
     card.appendChild(label);
   }
 
-  card.appendChild(element('label', 'Výstupy, které učivo naplňuje'));
+  card.appendChild(element('label', 'Výstupy, které ' + (term('topic') === 'Učivo' ? 'učivo' : 'blok') + ' naplňuje'));
   card.appendChild(picker);
 
   card.addEventListener('toggle', function () {
@@ -413,7 +450,7 @@ function renderSubjectCard(subject, wasOpen) {
   const adder = element('div', '', 'adder');
   const select = document.createElement('select');
   const add = element('button', 'Přidat obor / oblast');
-  const addTopic = element('button', 'Přidat učivo');
+  const addTopic = element('button', term('addTopic'));
   const remove = element('button', 'Odstranit předmět', 'danger');
   const stat = element('p', '', 'stat');
 
@@ -516,7 +553,7 @@ function renderSubjectCard(subject, wasOpen) {
   adder.appendChild(add);
   card.appendChild(adder);
 
-  card.appendChild(element('label', 'Učivo předmětu'));
+  card.appendChild(element('label', term('subjectTopics')));
   card.appendChild(topicBox);
   card.appendChild(addTopic);
   card.appendChild(stat);
@@ -644,6 +681,10 @@ function showError(error) {
 
 function init() {
   packs.forEach(function (pack) {
+    if (pack.hidden) {
+      return;
+    }
+
     const option = element('option', pack.title);
 
     option.value = pack.id;
