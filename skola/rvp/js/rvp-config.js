@@ -40,7 +40,7 @@
     if (gradeMax === 0) {
       container.appendChild(element(
         'p',
-        'Táto část RVP nemá hodinovou dotaci po ročnících.',
+        'Tato část RVP nemá hodinovou dotaci po ročnících.',
         'warning'
       ));
       return;

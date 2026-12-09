@@ -60,7 +60,7 @@ const Exporter = (function () {
   function planRows(project) {
     const rows = [['Předmět']];
 
-    for (let grade = 1; grade <= 9; grade++) {
+    for (let grade = 1; grade <= gradeMax; grade++) {
       rows[0].push(grade + '. ročník');
     }
 
@@ -70,7 +70,7 @@ const Exporter = (function () {
       const row = [subject.name];
       let sum = 0;
 
-      for (let grade = 1; grade <= 9; grade++) {
+      for (let grade = 1; grade <= gradeMax; grade++) {
         const hours = Number(subject.hours[grade]) || 0;
 
         sum += hours;
@@ -143,7 +143,10 @@ const Exporter = (function () {
     const workbook = XLSX.utils.book_new();
     const byCode = indexOutcomes(pack);
 
-    XLSX.utils.book_append_sheet(workbook, sheet(planRows(project), [30, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]), 'Učební plán');
+    if (gradeMax > 0) {
+      XLSX.utils.book_append_sheet(workbook, sheet(planRows(project), [30, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8]), 'Učební plán');
+    }
+
     XLSX.utils.book_append_sheet(workbook, sheet(topicRows(project, byCode), [25, 8, 40, 30, 10, 80]), 'Učivo');
     XLSX.utils.book_append_sheet(workbook, sheet(outcomeRows(project, pack), [22, 18, 25, 25, 22, 80, 10, 60]), 'Výstupy');
     XLSX.utils.book_append_sheet(workbook, sheet(chapterRows(project, pack), [30, 100]), 'Kapitoly');
@@ -170,21 +173,23 @@ const Exporter = (function () {
       parts.push('<p>' + escapeHtml(project.chapters[chapter.id] || '').replace(/\n/g, '<br>') + '</p>');
     });
 
-    parts.push('<h2>Učební plán</h2><table><tr>');
+    if (gradeMax > 0) {
+      parts.push('<h2>Učební plán</h2><table><tr>');
 
-    planRows(project).forEach(function (row, index) {
-      if (index > 0) {
-        parts.push('<tr>');
-      }
+      planRows(project).forEach(function (row, index) {
+        if (index > 0) {
+          parts.push('<tr>');
+        }
 
-      row.forEach(function (cell) {
-        parts.push((index === 0 ? '<th>' : '<td>') + escapeHtml(cell) + (index === 0 ? '</th>' : '</td>'));
+        row.forEach(function (cell) {
+          parts.push((index === 0 ? '<th>' : '<td>') + escapeHtml(cell) + (index === 0 ? '</th>' : '</td>'));
+        });
+
+        parts.push('</tr>');
       });
 
-      parts.push('</tr>');
-    });
-
-    parts.push('</table>');
+      parts.push('</table>');
+    }
 
     project.subjects.forEach(function (subject) {
       parts.push('<h2>' + escapeHtml(subject.name) + '</h2>');
