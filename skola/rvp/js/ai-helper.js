@@ -31,6 +31,8 @@
     ]
   };
 
+  let checked = null;
+
   function stageOf(node) {
     if (/1\. stupeň/.test(node)) {
       return '1';
@@ -244,10 +246,11 @@
 
   async function checkProject(project, list) {
     const info = packInfo(project.rvpId);
+    let errors = 0;
 
     if (!info) {
       addMessage(list, 'error', 'Neznámé rvpId: ' + project.rvpId);
-      return;
+      return null;
     }
 
     const pack = await PackLoader.load(info);
@@ -285,16 +288,166 @@
     });
 
     if (unknown.size > 0) {
+      errors++;
       addMessage(list, 'error', 'Neznámé kódy výstupů (' + unknown.size + '): ' +
         Array.from(unknown).slice(0, 20).join(', ') + (unknown.size > 20 ? ', …' : ''));
     }
 
     Validator.run(project, pack).forEach(function (message) {
+      if (message.level === 'error') {
+        errors++;
+      }
+
       addMessage(list, message.level, message.message);
     });
 
     addMessage(list, 'ok', 'Předměty: ' + project.subjects.length + ', pokryté výstupy: ' +
       used.size + ' / ' + pack.outcomes.length + '.');
+
+    return { project: project, errors: errors };
+  }
+
+  async function fillTargets(project) {
+    const select = document.getElementById('ai-target');
+    const saved = await Storage.list();
+    const newOption = element('option', 'Nový projekt');
+
+    select.innerHTML = '';
+    newOption.value = '';
+    select.appendChild(newOption);
+
+    saved.filter(function (item) {
+      return item.rvpId === project.rvpId;
+    }).forEach(function (item) {
+      const option = element('option', 'Přidat do projektu: ' + item.name);
+
+      option.value = item.id;
+      select.appendChild(option);
+    });
+
+    if (currentProject && currentProject.rvpId === project.rvpId) {
+      select.value = currentProject.id;
+    }
+
+    document.getElementById('ai-import').hidden = false;
+  }
+
+  function uniqueTopicId(used) {
+    let id;
+
+    do {
+      id = 'topic-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+    } while (used.has(id));
+
+    return id;
+  }
+
+  function mergeInto(target, source) {
+    const usedIds = new Set();
+    const result = { added: 0, extended: 0, chapters: 0 };
+
+    target.chapters = target.chapters || {};
+    target.subjects = target.subjects || [];
+
+    target.subjects.forEach(function (subject) {
+      (subject.topics || []).forEach(function (topic) {
+        usedIds.add(topic.id);
+      });
+    });
+
+    Object.keys(source.chapters || {}).forEach(function (key) {
+      if (source.chapters[key] && !target.chapters[key]) {
+        target.chapters[key] = source.chapters[key];
+        result.chapters++;
+      }
+    });
+
+    source.subjects.forEach(function (incoming) {
+      const existing = target.subjects.find(function (subject) {
+        return subject.name.trim().toLowerCase() === incoming.name.trim().toLowerCase();
+      });
+
+      incoming.topics.forEach(function (topic) {
+        if (!topic.id || usedIds.has(topic.id)) {
+          topic.id = uniqueTopicId(usedIds);
+        }
+
+        usedIds.add(topic.id);
+      });
+
+      if (!existing) {
+        target.subjects.push(incoming);
+        result.added++;
+        return;
+      }
+
+      existing.fields = existing.fields || [];
+      existing.hours = existing.hours || {};
+      existing.topics = existing.topics || [];
+
+      (incoming.fields || []).forEach(function (key) {
+        if (existing.fields.indexOf(key) < 0) {
+          existing.fields.push(key);
+        }
+      });
+
+      Object.keys(incoming.hours || {}).forEach(function (grade) {
+        if (!existing.hours[grade]) {
+          existing.hours[grade] = incoming.hours[grade];
+        }
+      });
+
+      incoming.topics.forEach(function (topic) {
+        existing.topics.push(topic);
+      });
+
+      result.extended++;
+    });
+
+    return result;
+  }
+
+  async function importChecked() {
+    const status = document.getElementById('ai-status');
+    const targetId = document.getElementById('ai-target').value;
+    let project;
+
+    if (!checked) {
+      return;
+    }
+
+    if (!targetId) {
+      checked.id = 'svp-' + Date.now();
+      await Storage.save(checked);
+      await refreshList();
+      await openProject(checked);
+      status.textContent = 'Projekt byl vytvořen a otevřen.';
+      return;
+    }
+
+    if (currentProject && currentProject.id === targetId) {
+      project = currentProject;
+    } else {
+      const saved = await Storage.list();
+
+      project = saved.find(function (item) {
+        return item.id === targetId;
+      });
+    }
+
+    if (!project) {
+      status.textContent = 'Cílový projekt se nepodařilo najít.';
+      return;
+    }
+
+    const result = mergeInto(project, checked);
+
+    await Storage.save(project);
+    await refreshList();
+    await openProject(project);
+
+    status.textContent = 'Přidáno předmětů: ' + result.added + ', rozšířeno stávajících: ' +
+      result.extended + ', doplněno prázdných kapitol: ' + result.chapters + '.';
   }
 
   async function onCheck(file) {
@@ -302,6 +455,8 @@
     let project;
 
     list.innerHTML = '';
+    checked = null;
+    document.getElementById('ai-import').hidden = true;
 
     try {
       project = JSON.parse(await file.text());
@@ -316,7 +471,17 @@
     }
 
     try {
-      await checkProject(project, list);
+      const result = await checkProject(project, list);
+
+      if (result) {
+        checked = result.project;
+
+        addMessage(list, result.errors > 0 ? 'warning' : 'ok', result.errors > 0
+          ? 'Nalezené chyby (' + result.errors + ') lze po importu opravit v editoru.'
+          : 'Soubor lze importovat.');
+
+        await fillTargets(checked);
+      }
     } catch (error) {
       addMessage(list, 'error', error.message);
     }
@@ -326,7 +491,7 @@
     const select = document.getElementById('ai-rvp');
 
     packs.forEach(function (pack) {
-      if (pack.id === 'rvp-zss') {
+      if (pack.hidden) {
         return;
       }
 
@@ -366,6 +531,12 @@
       }
 
       event.target.value = '';
+    });
+
+    document.getElementById('btn-ai-import').addEventListener('click', function () {
+      importChecked().catch(function (error) {
+        document.getElementById('ai-status').textContent = 'Import se nepodařil: ' + error.message;
+      });
     });
   }
 
