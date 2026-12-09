@@ -296,7 +296,12 @@ const Charts = (function () {
 
     root.appendChild(el('h4', 'Hodinová dotace předmětů po ročnících'));
 
-    for (let grade = 1; grade <= 9; grade++) {
+    if (gradeMax === 0) {
+      root.appendChild(el('p', 'Tato část RVP nemá hodinovou dotaci po ročnících.'));
+      return;
+    }
+
+    for (let grade = 1; grade <= gradeMax; grade++) {
       const sum = subjects.reduce(function (total, subject) {
         return total + (Number(subject.hours[grade]) || 0);
       }, 0);
@@ -315,7 +320,7 @@ const Charts = (function () {
     const left = 40;
     const bottom = 30;
     const top = 20;
-    const slot = (width - left) / 9;
+    const slot = (width - left) / gradeMax;
     const barWidth = slot * 0.65;
     const scale = (height - bottom - top) / max;
     const chart = svg('svg', {
@@ -327,7 +332,7 @@ const Charts = (function () {
     chart.style.maxWidth = width + 'px';
     chart.style.height = 'auto';
 
-    for (let grade = 1; grade <= 9; grade++) {
+    for (let grade = 1; grade <= gradeMax; grade++) {
       const x = left + (grade - 1) * slot + (slot - barWidth) / 2;
       let y = height - bottom;
 
