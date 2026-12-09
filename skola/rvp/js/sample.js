@@ -1,6 +1,5 @@
 const Sample = (function () {
   const PRVOUKA = 'Prvouka, přírodověda a vlastivěda';
-  const OSV = 'Osobnostní rozvoj / OSV';
 
   const CHAPTERS = {
     'identification': 'Základní škola Vzorová, Vzorová 1, 100 00 Praha. ŠVP „Škola pro život“.',
@@ -8,14 +7,6 @@ const Sample = (function () {
     'programme-characteristics': 'Vzdělávací obsah vychází z RVP ZV. Škola rozvíjí klíčové kompetence a základní gramotnosti napříč předměty a průřezová témata zařazuje do učiva vybraných předmětů.',
     'curriculum': 'Učební plán dodržuje celkovou dotaci 118 hodin na 1. stupni a 122 hodin na 2. stupni, týdenní minima a maxima po ročnících a povinnou výuku angličtiny, dalšího cizího jazyka a tělesné výchovy.',
     'evaluation': 'Škola vyhodnocuje ŠVP jednou ročně na pedagogické radě, využívá zpětnou vazbu žáků a zákonných zástupců a ŠVP po vyhodnocení upravuje.'
-  };
-
-  const NPI_CHAPTERS = {
-    'identification': 'Vzorová škola podle předmětového modelového ŠVP NPI (pracovní verze 2025). Texty kapitol doplňte z editovatelných souborů na revize.rvp.cz.',
-    'school-characteristics': 'Doplňte podle souboru „Charakteristika školy“ z modelového ŠVP NPI.',
-    'programme-characteristics': 'Doplňte podle souboru „Charakteristika ŠVP“ z modelového ŠVP NPI.',
-    'curriculum': 'Školní učební plán odpovídá předmětovému modelovému ŠVP NPI (leden 2025): 118 hodin na 1. stupni a 122 hodin na 2. stupni, včetně využití disponibilní časové dotace.',
-    'evaluation': 'Doplňte podle souborů „Hodnocení výsledků vzdělávání žáků“ a „Hodnocení ŠVP“ z modelového ŠVP NPI.'
   };
 
   const PLANS = {
@@ -58,58 +49,6 @@ const Sample = (function () {
         'Osobnostní a sociální výchova': [PRVOUKA, 'Výchova k občanství']
       },
       electives: {}
-    },
-    npi: {
-      name: 'ŠVP podle modelu NPI – předmětový (učební plán 2025)',
-      chapters: NPI_CHAPTERS,
-      subjects: {
-        'Český jazyk a literatura': { field: 'Český jazyk a literatura', hours: [5, 5, 5, 5, 5, 3, 3, 3, 3] },
-        'Anglický jazyk': { field: 'Anglický jazyk', hours: [1, 1, 3, 4, 4, 4, 4, 3, 3] },
-        'Další cizí jazyk': { field: 'Další cizí jazyk', hours: [0, 0, 0, 0, 0, 0, 2, 1, 1] },
-        'Matematika': { field: 'Matematika', hours: [4, 4, 4, 4, 4, 3, 3, 3, 3] },
-        'Informatika': { field: 'Informatika', hours: [0, 0, 0, 1, 1, 1, 1, 1, 1] },
-        'Člověk a jeho svět': { field: 'Člověk a jeho svět', hours: [2, 2, 3, 3, 2, 0, 0, 0, 0] },
-        'Dějepis': { field: 'Dějepis', hours: [0, 0, 0, 0, 0, 2, 1, 2, 0] },
-        'Výchova k občanství': { field: 'Výchova k občanství', hours: [0, 0, 0, 0, 0, 1, 1, 1, 1] },
-        'Fyzika': { field: 'Fyzika', hours: [0, 0, 0, 0, 0, 1, 2, 1, 0] },
-        'Chemie': { field: 'Chemie', hours: [0, 0, 0, 0, 0, 0, 1, 2, 1] },
-        'Přírodopis': { field: 'Přírodopis', hours: [0, 0, 0, 0, 0, 2, 1, 1, 1] },
-        'Geografie': { field: 'Geografie', hours: [0, 0, 0, 0, 0, 2, 1, 1, 1] },
-        'Hudební, taneční a dramatická výchova': { field: 'Hudební, taneční a dramatická výchova', hours: [1, 2, 1, 1, 1, 1, 1, 1, 1] },
-        'Výtvarná a filmová výchova': { field: 'Výtvarná a filmová výchova', hours: [1, 1, 1, 1, 2, 1, 1, 1, 1] },
-        'Výchova ke zdraví a bezpečí': { field: 'Výchova ke zdraví a bezpečí', hours: [0, 0, 0, 0, 0, 1, 1, 1, 1] },
-        'Tělesná výchova': { field: 'Tělesná výchova', hours: [2, 2, 2, 2, 2, 2, 2, 2, 2] },
-        [OSV]: { field: 'Osobnostní a sociální výchova', hours: [1, 1, 1, 1, 1, 1, 1, 1, 1] },
-        'Polytechnická výchova': { field: 'Polytechnická výchova a praktické činnosti', hours: [1, 1, 1, 1, 1, 0, 1, 1, 0] }
-      },
-      extra: {
-        'Čtenářská a pisatelská': ['Český jazyk a literatura', 'Český jazyk a literatura'],
-        'Logicko-matematická': ['Matematika', 'Matematika'],
-        'Klíčová kompetence k učení': ['Český jazyk a literatura', 'Český jazyk a literatura'],
-        'Klíčová kompetence komunikační': ['Anglický jazyk', 'Anglický jazyk'],
-        'Klíčová kompetence osobnostní a sociální': ['Člověk a jeho svět', 'Výchova ke zdraví a bezpečí'],
-        'Klíčová kompetence k občanství a udržitelnosti': ['Člověk a jeho svět', 'Výchova k občanství'],
-        'Klíčová kompetence k podnikavosti a pracovní': ['Polytechnická výchova', 'Polytechnická výchova'],
-        'Klíčová kompetence k řešení problémů': ['Matematika', 'Fyzika'],
-        'Klíčová kompetence kulturní': ['Výtvarná a filmová výchova', 'Hudební, taneční a dramatická výchova'],
-        'Klíčová kompetence digitální': ['Informatika', 'Informatika'],
-        'Péče o sebe a druhé': ['Člověk a jeho svět', 'Výchova ke zdraví a bezpečí'],
-        'Společnost pro všechny': ['Člověk a jeho svět', 'Dějepis'],
-        'Udržitelné prostředí': ['Člověk a jeho svět', 'Přírodopis']
-      },
-      electives: {
-        'Průřezové projekty': [1, 1, 1, 1, 1, 0, 0, 0, 0],
-        'Čtenářské a pisatelské dílny': [1, 1, 1, 1, 1, 0, 0, 0, 0],
-        'Badatelská výuka': [0, 1, 1, 1, 1, 0, 0, 0, 0],
-        'Český jazyk a literatura v souvislostech': [0, 0, 0, 0, 0, 0, 0, 1, 1],
-        'Cvičení z matematiky': [0, 0, 0, 0, 0, 2, 2, 1, 1],
-        'Skupina Cizí jazyk (volitelné předměty)': [0, 0, 0, 0, 0, 0, 0, 1, 1],
-        'Skupina Svět v souvislostech (volitelné předměty)': [0, 0, 0, 0, 0, 0, 0, 0, 2],
-        'Skupina Příroda a technika (volitelné předměty)': [0, 0, 0, 0, 0, 0, 0, 1, 1],
-        'Skupina Společnost (volitelné předměty)': [0, 0, 0, 0, 0, 0, 0, 1, 1],
-        'Skupina Umění a pohyb (volitelné předměty)': [0, 0, 0, 0, 0, 0, 0, 0, 2],
-        'Individuální a skupinové projekty': [0, 0, 0, 0, 0, 1, 1, 1, 2]
-      }
     }
   };
 
@@ -281,7 +220,6 @@ const Sample = (function () {
 
   if (typeof document !== 'undefined') {
     bindButton('btn-sample', 'generic');
-    bindButton('btn-sample-npi', 'npi');
   }
 
   return { build: build };
