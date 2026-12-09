@@ -59,10 +59,10 @@
         <li>Otevřete stáhnutý soubor, doplňte údaje o škole a celé zadání vložte do AI s velkým kontextem (jako přílohu nebo jako text).</li>
         <li>Odpověď AI uložte do souboru s příponou .svp.json (pouze samotný JSON).</li>
         <li>Soubor zkontrolujte tlačítkem níže: ukáže neznámé kódy, porušená pravidla hodin a pokrytí výstupů.</li>
-        <li>Soubor načtěte tlačítkem Načíst soubor (.svp.json) v části Nový projekt, upravte ho a exportujte.</li>
+        <li>Po kontrole zvolte cíl (nový projekt nebo přidání do existujícího projektu stejného RVP) a klikněte na Importovat. Pak ŠVP upravte a exportujte.</li>
       </ol>
 
-      <p>Seznam výstupů pro celé základní vzdělávání je velmi dlouhý. Když se do AI nevejde, stáhněte zadání zvlášť pro 1. a 2. stupeň nebo jen pro vybrané druhy výstupů a požádejte AI o částečné ŠVP (scope partial).</p>
+      <p>Seznam výstupů pro celé základní vzdělávání je velmi dlouhý. Když se do AI nevejde, stáhněte zadání zvlášť pro 1. a 2. stupeň nebo jen pro vybrané druhy výstupů a požádejte AI o částečné ŠVP (scope partial). Takové části pak můžete postupně přidávat do jednoho projektu.</p>
 
       <label for="ai-rvp">Rámcový vzdělávací program</label>
       <select id="ai-rvp"></select>
@@ -85,6 +85,12 @@
 
       <p id="ai-status"></p>
       <ul id="ai-report"></ul>
+
+      <div id="ai-import" hidden>
+        <label for="ai-target">Cíl importu</label>
+        <select id="ai-target"></select>
+        <button id="btn-ai-import" type="button">Importovat zkontrolovaný soubor</button>
+      </div>
     </section>
 
     <section id="projects">
@@ -176,7 +182,6 @@
   <script src="js/school-data.js"></script>
   <script src="js/topic-table.js"></script>
   <script src="js/backup.js"></script>
-  <script src="js/rvp-config.js"></script>
   <script src="js/ai-helper.js"></script>
 </body>
 </html>
