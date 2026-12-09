@@ -7,9 +7,42 @@ const Validator = (function () {
       { from: 6, to: 9, total: 122, label: '2. stupeň' }
     ],
     required: [
-      { field: 'Anglický jazyk', from: 1, to: 9, min: 1, label: 'Anglický jazyk' },
-      { field: 'Další cizí jazyk', from: 7, to: 9, min: 1, label: 'Další cizí jazyk' },
-      { field: 'Tělesná výchova', from: 1, to: 9, min: 2, label: 'Tělesná výchova' }
+      {
+        field: 'Anglický jazyk',
+        from: 4,
+        to: 9,
+        min: 1,
+        level: 'error',
+        label: 'Anglický jazyk',
+        note: 'výuka nejpozději od 4. ročníku do 9. ročníku'
+      },
+      {
+        field: 'Anglický jazyk',
+        from: 3,
+        to: 3,
+        min: 1,
+        level: 'warning',
+        label: 'Anglický jazyk',
+        note: 'od 3. ročníku, nejpozději od 4. ročníku jen tehdy, když škola zavádí od 1. ročníku povinně jiný cizí jazyk'
+      },
+      {
+        field: 'Další cizí jazyk',
+        from: 7,
+        to: 9,
+        min: 1,
+        level: 'warning',
+        label: 'Další cizí jazyk',
+        note: 'nabídnout všem žákům nejpozději od 7. ročníku jako povinný nebo volitelný předmět (německý, francouzský nebo španělský jazyk); neplatí pro školy s jazykem národnostní menšiny'
+      },
+      {
+        field: 'Tělesná výchova',
+        from: 1,
+        to: 9,
+        min: 2,
+        level: 'error',
+        label: 'Tělesná výchova',
+        note: 'minimálně 2 hodiny týdně ve všech ročnících'
+      }
     ]
   };
 
@@ -87,8 +120,8 @@ const Validator = (function () {
       for (let grade = rule.from; grade <= rule.to; grade++) {
         if (hoursIn(project, grade, rule.field) < rule.min) {
           messages.push(result(
-            'error',
-            rule.label + ': v ' + grade + '. ročníku je závazné minimum ' + rule.min + ' h týdně'
+            rule.level,
+            rule.label + ' (' + grade + '. ročník): ' + rule.note
           ));
         }
       }

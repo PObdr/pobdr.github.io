@@ -13,15 +13,29 @@ const PackLoader = (function () {
     crosscutting: 'Průřezová témata'
   };
 
-  const CHAPTERS = [
+  const CHAPTERS_SCHOOL = [
     { id: 'identification', title: 'Identifikační údaje', required: true },
     { id: 'school-characteristics', title: 'Charakteristika školy', required: true },
     { id: 'programme-characteristics', title: 'Charakteristika ŠVP', required: true },
     { id: 'curriculum', title: 'Učební plán', required: true },
-    { id: 'evaluation', title: 'Autoevaluace', required: true }
+    { id: 'evaluation', title: 'Hodnocení výsledků vzdělávání žáků a hodnocení ŠVP', required: true }
+  ];
+
+  const CHAPTERS_PRESCHOOL = [
+    { id: 'identification', title: 'Identifikační údaje školy', required: true },
+    { id: 'school-characteristics', title: 'Charakteristika školy (lokalita, budovy, nejvyšší povolený počet dětí, třídy)', required: true },
+    { id: 'team', title: 'Pedagogický tým školy', required: true },
+    { id: 'conditions', title: 'Podmínky vzdělávání', required: true },
+    { id: 'programme-characteristics', title: 'Charakteristika vzdělávacího programu', required: true },
+    { id: 'content', title: 'Vzdělávací obsah (integrované bloky, projekty a programy)', required: true },
+    { id: 'evaluation', title: 'Plán autoevaluace', required: true }
   ];
 
   const cache = {};
+
+  function chaptersFor(id) {
+    return id === 'rvp-pv' ? CHAPTERS_PRESCHOOL : CHAPTERS_SCHOOL;
+  }
 
   function clean(value) {
     return String(value == null ? '' : value)
@@ -99,7 +113,7 @@ const PackLoader = (function () {
       id: info.id,
       title: info.title,
       version: 'xlsx-import',
-      chapters: CHAPTERS,
+      chapters: chaptersFor(info.id),
       hourRules: info.hourRules || [],
       outcomes: outcomes
     };
