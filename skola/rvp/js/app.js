@@ -522,18 +522,27 @@ function renderFieldOutcomes(subject, item) {
     }
 
     done.forEach(function (outcome) {
-      const row = element('p', '', 'outcome ok');
+      const entry = element('div', '', 'outcome-entry');
+      const head = element('p', outcome.code + ': ' + outcome.text, 'outcome');
 
       if (outcome.node !== node) {
         node = outcome.node;
         body.appendChild(element('h5', node || 'Bez uzlového bodu'));
       }
 
-      row.textContent = '✔ ' + outcome.code + ': ' + outcome.text + ' → ' +
-        topicsFor(outcome.code).map(function (topic) {
-          return topic.title || term('newTopic');
-        }).join(', ');
-      body.appendChild(row);
+      head.style.marginBottom = '0.15rem';
+      head.style.fontWeight = '600';
+      entry.style.margin = '0.5rem 0';
+      entry.appendChild(head);
+
+      topicsFor(outcome.code).forEach(function (topic) {
+        const line = element('p', '→ ' + (topic.title || term('newTopic')), 'outcome ok');
+
+        line.style.margin = '0 0 0.1rem 1.25rem';
+        entry.appendChild(line);
+      });
+
+      body.appendChild(entry);
     });
   }
 
