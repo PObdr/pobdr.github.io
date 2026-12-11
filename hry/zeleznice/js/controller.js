@@ -3,11 +3,13 @@ import { posAt } from './geometry.js';
 import { STATIONS } from './stations.js';
 import { Game } from './model.js';
 import { View } from './view.js';
+import { CountdownLayer } from './countdown.js';
 
 // Řadič: propojuje vstupy uživatele, model a pohled a řídí herní smyčku.
 export class Controller {
   constructor() {
     this.view = new View();
+    this.countdown = null;
     this.game = null;
     this.ui = { selectedSide: null, speed: 1 };
     this.lastTs = 0;
@@ -38,6 +40,10 @@ export class Controller {
     this.view.showMenu(false);
     this.view.buildScene(this.game);
     this.view.buildPanel(this.game);
+
+    if (!this.countdown) {
+      this.countdown = new CountdownLayer(document.getElementById('scheme'));
+    }
   }
 
   /* ---------- Akce uživatele ---------- */
@@ -170,6 +176,7 @@ export class Controller {
     if (this.game) {
       this.advance(real);
       this.view.renderScene(this.game);
+      this.countdown.render(this.game);
       this.view.updatePanel(this.game, this.ui);
     }
 
