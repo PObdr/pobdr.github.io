@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Železnice – řízení provozu</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>🚆 Železnice – řízení provozu</h1>
+    <div class="status">
+      <span>Čas: <strong id="clock">--:--:--</strong></span>
+      <span>Body: <strong id="score">0</strong></span>
+      <span id="stationName"></span>
+    </div>
+    <div class="speed">
+      <button data-speed="0">⏸</button>
+      <button data-speed="1">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="4">4×</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="scheme">
+      <svg id="scheme" viewBox="-40 0 1240 420" role="img" aria-label="Schéma stanice">
+        <g id="stat"></g>
+        <g id="dyn"></g>
+        <g id="hits"></g>
+      </svg>
+      <div id="notice" class="notice"></div>
+    </section>
+
+    <section class="panels">
+      <div class="panel">
+        <h2>Stavění cest</h2>
+        <h3>Vjezd – vyberte stranu a kolej</h3>
+        <div class="btnrow" id="entryButtons"></div>
+        <div class="btnrow" id="trackButtons"></div>
+        <h3>Odjezd z koleje</h3>
+        <div class="btnrow" id="departButtons"></div>
+        <h3>Přejezdy</h3>
+        <div class="btnrow" id="crossButtons"></div>
+      </div>
+
+      <div class="panel wide">
+        <h2>Jízdní řád</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Vlak</th>
+              <th>Z</th>
+              <th>Příj.</th>
+              <th>Odj.</th>
+              <th>Kolej</th>
+              <th>Stav</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="timetable"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Hlášení</h2>
+        <ul id="log"></ul>
+      </div>
+    </section>
+  </main>
+
+  <div id="overlay" class="overlay">
+    <div class="card">
+      <h2>Výběr stanice</h2>
+      <div id="stationList"></div>
+      <details>
+        <summary>Jak hrát</summary>
+        <ul>
+          <li>Vlaky přijíždějí po jednokolejné trati z obou stran a čekají před vjezdovým návěstidlem.</li>
+          <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno).</li>
+          <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví.</li>
+          <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu.</li>
+          <li>Za vlak je 100 bodů, za zpoždění se odečítají. Chybná kolej a čekající auta body ubírají.</li>
+          <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
+        </ul>
+      </details>
+      <button id="startBtn" class="primary">Zahájit směnu</button>
+    </div>
+  </div>
+
+  <div id="results" class="overlay hidden">
+    <div class="card">
+      <h2>Konec směny</h2>
+      <div id="resultsBody"></div>
+      <button id="againBtn" class="primary">Hrát znovu</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
