@@ -75,6 +75,16 @@ export class Game {
     return Math.round(sum - this.roadWait * 0.02);
   }
 
+  // Nejdřív možný odjezd: zastavující vlak podle jízdního řádu (nejméně 30 s po zastavení),
+  // vlak, který má stanicí jen projet, ihned po postavení odjezdové cesty.
+  readyTime(t) {
+    if (t.stop) {
+      return Math.max(t.depT, t.actualArr + 30);
+    }
+
+    return t.actualArr;
+  }
+
   /* ---------- Zámky ---------- */
 
   lock(train, resources) {
@@ -96,6 +106,8 @@ export class Game {
   /* ---------- Stavění cest ---------- */
 
   // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
+  // Projíždějícímu vlaku se postaví celá cesta, je-li volný i odjezd; jinak jen vjezdová cesta
+  // a vlak počká na koleji na odjezdovou cestu.
   setEnterRoute(side, row) {
     const t = this.trains.find((x) => x.side === side && x.state === 'approach' && !x.route);
 
@@ -105,11 +117,19 @@ export class Game {
     }
 
     const out = opposite(side);
-    const mode = t.stop ? 'enter' : 'through';
     const locks = ['Th' + side, 'T' + row];
+    let mode = 'enter';
+    let waitsForExit = false;
 
-    if (mode === 'through') {
-      locks.push('Th' + out, 'Line' + out);
+    if (!t.stop) {
+      const exitLocks = ['Th' + out, 'Line' + out];
+
+      if (this.findBusy(t, exitLocks)) {
+        waitsForExit = true;
+      } else {
+        mode = 'through';
+        locks.push(...exitLocks);
+      }
     }
 
     const busy = this.findBusy(t, locks);
@@ -135,7 +155,11 @@ export class Game {
     this.notice = '';
     this.log('Postavena cesta pro ' + t.no + ' na kolej ' + this.trackName(row) + '.');
 
-    if (mode === 'through') {
+    if (waitsForExit) {
+      this.log(t.no + ' vjede na kolej ' + this.trackName(row) + ' a počká na odjezdovou cestu.');
+    }
+
+    if (!t.stop) {
       this.checkThroughRules(t, row);
     }
 
@@ -183,7 +207,7 @@ export class Game {
     t.prev = { path: t.path, s: t.s };
     t.path = path;
     t.s = 0;
-    t.readyT = Math.max(t.depT, t.actualArr + 30);
+    t.readyT = this.readyTime(t);
     t.route = {
       mode: 'depart',
       row: row,
@@ -358,7 +382,9 @@ export class Game {
     t.state = 'stopped';
     t.actualArr = this.now;
 
-    if (!track.platform) {
+    if (!t.stop) {
+      this.log('Vlak ' + t.no + ' vjel celý na kolej ' + track.name + ' a čeká na odjezdovou cestu.');
+    } else if (!track.platform) {
       t.penalty += 40;
       this.log('Vlak ' + t.no + ' vjel celý na kolej ' + track.name + ' bez nástupiště (−40 b.).', 'bad');
     } else if (late > 30) {

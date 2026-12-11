@@ -2,13 +2,6 @@ import { posAt } from './geometry.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Nejdřív možný odjezd: jízdní řád, nejméně však 30 s po zastavení (shodně s modelem).
-export function secondsToDeparture(game, t) {
-  const readyT = Math.max(t.depT, t.actualArr + 30);
-
-  return readyT - game.now;
-}
-
 function formatLeft(seconds) {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
@@ -33,7 +26,7 @@ export class CountdownLayer {
         return;
       }
 
-      const left = secondsToDeparture(game, t);
+      const left = game.readyTime(t) - game.now;
       const middle = posAt(t.path, t.s - t.len / 2);
       const ready = left <= 0;
       const text = ready ? 'Lze vypravit' : 'odjezd za ' + formatLeft(left);
