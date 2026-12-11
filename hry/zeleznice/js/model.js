@@ -7,6 +7,9 @@ import { createVehicle } from './vehicles.js';
 const STOP_DISTANCE = 44;
 const VEHICLE_GAP = 8;
 
+// Nejkratší doba výstrahy před spuštěním závor (herní sekundy).
+const WARNING_TIME = 6;
+
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
 export class Game {
   constructor(station) {
@@ -29,17 +32,24 @@ export class Game {
     this.trains = station.trains.map((d) => this.createTrain(d, rowByName));
 
     station.crossings.forEach((id) => {
-      this.crossings[id] = { id: id, state: 'open', p: 0, timer: 8 };
+      this.crossings[id] = { id: id, state: 'open', p: 0, timer: 8, warn: 0 };
     });
 
     this.log('Směna začíná ve stanici ' + station.name + '.', 'good');
   }
 
+  // Vlak se objeví tak brzy, aby při včas postavené cestě dorazil na plánovanou kolej přesně podle
+  // jízdního řádu. Doba jízdy se počítá simulací, včetně omezení 40 km/h přes výhybky.
   createTrain(d, rowByName) {
     const kind = KINDS[d.kind];
     const arrT = parseTime(d.time);
     const vmax = Math.min(kind.kmh, GEO.lineKmh) * GEO.speedScale;
-    const lead = d.stop ? 198 : 130;
+    const len = 24 + kind.cars * kind.carLen;
+    const planRow = rowByName[d.plan];
+    const throughRun = this.simulateRun(d.side, 'through', planRow, vmax, len);
+    const lead = d.stop
+      ? this.simulateRun(d.side, 'enter', planRow, vmax, len)
+      : 130 * (GEO.vmax / vmax);
 
     return {
       no: d.no,
@@ -47,12 +57,13 @@ export class Game {
       side: d.side,
       stop: d.stop,
       planName: d.plan,
-      planRow: rowByName[d.plan],
+      planRow: planRow,
       arrT: arrT,
       depT: arrT + d.dwell * 60,
       vmax: vmax,
-      spawnT: arrT - lead * (GEO.vmax / vmax),
-      len: 24 + kind.cars * kind.carLen,
+      idealRun: throughRun,
+      spawnT: arrT - lead,
+      len: len,
       state: 'waiting',
       s: 0,
       v: 0,
@@ -63,6 +74,63 @@ export class Game {
       penalty: 0,
       delay: 0
     };
+  }
+
+  /* ---------- Rychlosti a doby jízdy ---------- */
+
+  // Zóna snížené rychlosti 40 km/h: od vjezdového návěstidla (nebo od rozjezdu) do konce výhybek.
+  slowZone(row, mode, path, len) {
+    if (row === 0) {
+      return null;
+    }
+
+    if (mode === 'depart') {
+      return { from: 0, to: path.marks.thOut + len };
+    }
+
+    return {
+      from: SIG_S,
+      to: mode === 'through' ? path.marks.thOut + len : path.length
+    };
+  }
+
+  // Simulace jedné jízdy se stejnou fyzikou jako ve hře; vrací dobu jízdy v herních sekundách.
+  simulateRun(side, mode, row, vmax, len) {
+    const path = buildPath(side, mode, row);
+    const zone = this.slowZone(row, mode, path, len);
+    const stops = mode === 'enter';
+    const slowV = GEO.slowKmh * GEO.speedScale;
+    const dt = 0.5;
+    let s = 0;
+    let v = vmax;
+    let time = 0;
+
+    while (time < 4000) {
+      let cap = vmax;
+
+      if (zone && s < zone.to) {
+        cap = s >= zone.from
+          ? Math.min(vmax, slowV)
+          : Math.min(vmax, Math.sqrt(slowV * slowV + 2 * GEO.accel * (zone.from - s)));
+      }
+
+      const allowed = stops ? Math.sqrt(2 * GEO.accel * Math.max(0, path.length - s)) : Infinity;
+      const target = Math.min(cap, allowed);
+
+      v = v < target ? Math.min(target, v + GEO.accel * dt) : Math.max(target, v - GEO.accel * 2 * dt);
+      s += v * dt;
+      time += dt;
+
+      if (stops && path.length - s < 0.3) {
+        return time;
+      }
+
+      if (!stops && s - len > path.length + 5) {
+        return time;
+      }
+    }
+
+    return time;
   }
 
   /* ---------- Hlášení ---------- */
@@ -156,10 +224,7 @@ export class Game {
     }
 
     // Odbočení z hlavní koleje: od vjezdového návěstidla nejvýše 40 km/h (D1 čl. 125 a 128).
-    const slow = row === 0 ? null : {
-      from: SIG_S,
-      to: mode === 'through' ? path.marks.thOut + t.len : path.length
-    };
+    const slow = this.slowZone(row, mode, path, t.len);
 
     t.path = path;
     t.row = row;
@@ -239,7 +304,7 @@ export class Game {
     const path = buildPath(t.side, 'depart', row);
 
     // Odjezd z jiné než hlavní koleje: do poslední výhybky nejvýše 40 km/h (D1 čl. 126).
-    const slow = row === 0 ? null : { from: 0, to: path.marks.thOut + t.len };
+    const slow = this.slowZone(row, 'depart', path, t.len);
 
     t.prev = { path: t.path, s: t.s };
     t.path = path;
@@ -278,6 +343,11 @@ export class Game {
     const path = buildPath(t.side, 'through', t.row);
     const route = t.route;
     const checked = route.slow ? route.slow.checked : false;
+    const zone = this.slowZone(t.row, 'through', path, t.len);
+
+    if (zone && checked) {
+      zone.checked = true;
+    }
 
     t.path = path;
     route.mode = 'through';
@@ -286,7 +356,7 @@ export class Game {
       { res: 'T' + t.row, s: path.marks.trkOut },
       { res: 'Th' + out, s: path.marks.thOut }
     );
-    route.slow = t.row === 0 ? null : { from: SIG_S, to: path.marks.thOut + t.len, checked: checked };
+    route.slow = zone;
 
     if (t.state === 'entering') {
       t.state = 'running';
@@ -337,11 +407,31 @@ export class Game {
     });
   }
 
+  // Na přejezdu je nějaké vozidlo: čelo už minulo stopčáru před závorou a konec ještě nevyjel za druhou závoru.
+  zoneOccupied(id) {
+    return this.vehicles.some((v) => {
+      if (v.cx !== id) {
+        return false;
+      }
+
+      const dir = v.lane === 'A' ? 1 : -1;
+      const half = v.len / 2;
+      const entry = GEO.y0 - dir * STOP_DISTANCE;
+      const exit = GEO.y0 + dir * STOP_DISTANCE;
+      const front = v.y + dir * half;
+      const rear = v.y - dir * half;
+
+      return (front - entry) * dir > 0.5 && (rear - exit) * dir < 0;
+    });
+  }
+
+  // Zavírání: nejdřív výstraha (blikání, závory nahoře), závory se spustí až po vyjetí vozidel.
   toggleCrossing(id) {
     const c = this.crossings[id];
 
     if (c.state === 'open' || c.state === 'opening') {
-      c.state = 'closing';
+      c.state = 'warning';
+      c.warn = 0;
       return;
     }
 
@@ -354,7 +444,14 @@ export class Game {
   }
 
   stepCrossing(c, dt) {
-    if (c.state === 'closing') {
+    if (c.state === 'warning') {
+      c.p = Math.max(0, c.p - dt / 4);
+      c.warn += dt;
+
+      if (c.warn >= WARNING_TIME && !this.zoneOccupied(c.id)) {
+        c.state = 'closing';
+      }
+    } else if (c.state === 'closing') {
       c.p = Math.min(1, c.p + dt / 6);
 
       if (c.p >= 1) {
@@ -397,7 +494,8 @@ export class Game {
       const stopFront = GEO.y0 - dir * STOP_DISTANCE;
       let ny = v.y + dir * v.speed * dt;
 
-      // Před uzavřeným přejezdem zastaví čelo vozidla před závorou.
+      // Před výstrahou a uzavřeným přejezdem zastaví čelo vozidla před závorou;
+      // vozidla, která už stopčáru minula, přejezd opustí.
       if (crossing.state !== 'open') {
         const frontNow = v.y + dir * half;
         const frontNext = ny + dir * half;
@@ -407,7 +505,7 @@ export class Game {
         }
       }
 
-      // Vozidla nepředjíždí, drží odstup za tím, které jede před nimi.
+      // Vozidla nepředjíždějí, drží odstup za tím, které jede před nimi.
       this.vehicles.forEach((o) => {
         if (o !== v && o.cx === v.cx && o.lane === v.lane && (o.y - v.y) * dir > 0) {
           const limit = o.y - dir * (o.len / 2 + half + VEHICLE_GAP);
@@ -609,9 +707,7 @@ export class Game {
 
   finishTrain(t) {
     if (t.route.mode === 'through') {
-      const freeRun = t.path.length / t.vmax;
-
-      this.recordTrain(t, Math.max(0, this.now - t.spawnT - freeRun));
+      this.recordTrain(t, Math.max(0, this.now - t.spawnT - t.idealRun));
     }
 
     this.releaseAll(t);

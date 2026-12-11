@@ -29,6 +29,15 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
   návěstidla (čl. 125, 126, 128). Na hlavní koleji přímým směrem platí traťová rychlost.
 - Nejvyšší rychlosti druhů vlaků: Os 80, Sp 100, R a Ex 120, Nex 60 km/h; traťová rychlost je 120 km/h.
 
+## Přejezdy a jízdní řád
+
+- Přejezd se zavírá ve dvou krcích: nejdříve výstraha (blikání, závory nahoře), počínající vozidla zastaví
+  před závorou a ta na přejezdu ho opustí. Závory se spustí až po uplynutí nejkratší doby výstrahy
+  a po vyjetí všech vozidel.
+- Doba jízdy vlaku se počítá simulací se stejnou fyzikou jako ve hře, včetně omezení 40 km/h přes
+  výhybky. Vlak se objeví tak, aby při včas postavené cestě na plánovanou kolej dorazil podle jízdního řádu.
+  Zpoždění projíždějícího vlaku se měří proti ideální jízdě po plánované koleji.
+
 ## Nová stanice
 
 Přidejte objekt do pole `STATIONS` v `js/stations.js`. Koleje se zadávají přes `row`

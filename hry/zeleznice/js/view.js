@@ -15,10 +15,13 @@ const STATE_LABELS = {
 
 const CROSSING_LABELS = {
   open: 'otevřen',
+  warning: 'výstraha',
   closing: 'zavírá se',
   closed: 'zavřen',
   opening: 'otevírá se'
 };
+
+const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
 
 function byId(id) {
   return document.getElementById(id);
@@ -238,7 +241,7 @@ export class View {
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];
       const x = GEO.cross[id];
-      const active = c.state === 'closing' || c.state === 'closed';
+      const active = CROSSING_ACTIVE.includes(c.state);
       const flash = active && Math.floor(game.now * 2) % 2 === 0;
       const a1 = -90 * (1 - c.p) * Math.PI / 180;
       const a2 = (180 - 90 * (1 - c.p)) * Math.PI / 180;
@@ -286,14 +289,14 @@ export class View {
     document.querySelectorAll('[data-depbtn]').forEach((b) => {
       const row = parseInt(b.getAttribute('data-depbtn'), 10);
 
-      b.disabled = !game.trains.some((t) => t.state === 'stopped' && t.row === row && !t.route);
+      b.disabled = !game.findDepartable(row);
     });
 
     document.querySelectorAll('[data-crossbtn]').forEach((b) => {
       const c = game.crossings[b.getAttribute('data-crossbtn')];
 
       b.textContent = 'Přejezd ' + c.id + ': ' + CROSSING_LABELS[c.state];
-      b.classList.toggle('active', c.state === 'closed' || c.state === 'closing');
+      b.classList.toggle('active', CROSSING_ACTIVE.includes(c.state));
     });
 
     document.querySelectorAll('[data-speed]').forEach((b) => {
