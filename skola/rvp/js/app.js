@@ -500,33 +500,39 @@ function renderFieldOutcomes(subject, item) {
     });
   }
 
-  function updateSummary() {
-    const all = outcomesOf();
-    const done = all.filter(function (outcome) {
-      return subject.outcomes.indexOf(outcome.code) >= 0;
-    }).length;
+  function fulfilled() {
+    return outcomesOf().filter(function (outcome) {
+      return topicsFor(outcome.code).length > 0;
+    });
+  }
 
-    summary.textContent = 'Výstupy oboru – splněno ' + done + ' / ' + all.length;
+  function updateSummary() {
+    summary.textContent = 'Splněné výstupy oboru (' + fulfilled().length + ' / ' + outcomesOf().length + ')';
   }
 
   function build() {
+    const done = fulfilled();
     let node = null;
 
     body.innerHTML = '';
 
-    outcomesOf().forEach(function (outcome) {
-      const used = topicsFor(outcome.code);
-      const row = element('p', '', used.length > 0 ? 'outcome ok' : 'outcome');
+    if (done.length === 0) {
+      body.appendChild(element('p', 'Zatím žádný výstup tohoto oboru není splněn učivem tohoto předmětu.', 'warning'));
+      return;
+    }
+
+    done.forEach(function (outcome) {
+      const row = element('p', '', 'outcome ok');
 
       if (outcome.node !== node) {
         node = outcome.node;
         body.appendChild(element('h5', node || 'Bez uzlového bodu'));
       }
 
-      row.textContent = (used.length > 0 ? '✔ ' : '○ ') + outcome.code + ': ' + outcome.text +
-        (used.length > 0 ? ' → ' + used.map(function (topic) {
+      row.textContent = '✔ ' + outcome.code + ': ' + outcome.text + ' → ' +
+        topicsFor(outcome.code).map(function (topic) {
           return topic.title || term('newTopic');
-        }).join(', ') : '');
+        }).join(', ');
       body.appendChild(row);
     });
   }
