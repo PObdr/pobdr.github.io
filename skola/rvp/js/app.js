@@ -483,6 +483,76 @@ function renderOutcomeFinder(subject, topic, onPick) {
   return box;
 }
 
+function renderFieldOutcomes(subject, item) {
+  const block = element('details', '', 'node');
+  const summary = element('summary');
+  const body = element('div', '', 'field-outcomes');
+
+  function outcomesOf() {
+    return currentPack.outcomes.filter(function (outcome) {
+      return keyOf(outcome) === item.key;
+    });
+  }
+
+  function topicsFor(code) {
+    return subject.topics.filter(function (topic) {
+      return topic.outcomes.indexOf(code) >= 0;
+    });
+  }
+
+  function updateSummary() {
+    const all = outcomesOf();
+    const done = all.filter(function (outcome) {
+      return subject.outcomes.indexOf(outcome.code) >= 0;
+    }).length;
+
+    summary.textContent = 'Výstupy oboru – splněno ' + done + ' / ' + all.length;
+  }
+
+  function build() {
+    let node = null;
+
+    body.innerHTML = '';
+
+    outcomesOf().forEach(function (outcome) {
+      const used = topicsFor(outcome.code);
+      const row = element('p', '', used.length > 0 ? 'outcome ok' : 'outcome');
+
+      if (outcome.node !== node) {
+        node = outcome.node;
+        body.appendChild(element('h5', node || 'Bez uzlového bodu'));
+      }
+
+      row.textContent = (used.length > 0 ? '✔ ' : '○ ') + outcome.code + ': ' + outcome.text +
+        (used.length > 0 ? ' → ' + used.map(function (topic) {
+          return topic.title || term('newTopic');
+        }).join(', ') : '');
+      body.appendChild(row);
+    });
+  }
+
+  block.refresh = function () {
+    updateSummary();
+
+    if (block.open) {
+      build();
+    }
+  };
+
+  block.addEventListener('toggle', function () {
+    if (block.open) {
+      updateSummary();
+      build();
+    }
+  });
+
+  updateSummary();
+  block.appendChild(summary);
+  block.appendChild(body);
+
+  return block;
+}
+
 function renderTopicCard(subject, topic, onChange, onRemove, onFieldsChanged) {
   const card = element('details', '', 'node topic');
   const summary = element('summary');
@@ -596,6 +666,7 @@ function renderSubjectCard(subject, wasOpen) {
   const addTopic = element('button', term('addTopic'));
   const remove = element('button', 'Odstranit předmět', 'danger');
   const stat = element('p', '', 'stat');
+  let fieldViews = [];
 
   function updateStat() {
     const pool = subjectOutcomes(subject);
@@ -604,17 +675,24 @@ function renderSubjectCard(subject, wasOpen) {
     }).length;
 
     stat.textContent = 'Výstupy oborů předmětu pokryté učivem: ' + done + ' / ' + pool.length;
+
+    fieldViews.forEach(function (view) {
+      view.refresh();
+    });
+
     renderCoverage();
   }
 
   function refreshFields() {
     fieldBox.innerHTML = '';
     select.innerHTML = '';
+    fieldViews = [];
 
     fieldList.forEach(function (item) {
       if (subject.fields.indexOf(item.key) >= 0) {
         const row = element('div', '', 'field-head');
         const drop = element('button', 'Odebrat');
+        const view = renderFieldOutcomes(subject, item);
 
         row.appendChild(element('span', fieldLabel(item)));
         drop.type = 'button';
@@ -626,6 +704,9 @@ function renderSubjectCard(subject, wasOpen) {
         });
         row.appendChild(drop);
         fieldBox.appendChild(row);
+
+        fieldViews.push(view);
+        fieldBox.appendChild(view);
       } else {
         const option = element('option', fieldLabel(item));
 
