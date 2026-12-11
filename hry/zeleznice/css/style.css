@@ -85,14 +85,14 @@ main {
 
 .scheme {
   display: flex;
-  flex: 1 1 52%;
+  flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
   padding: 4px 12px 0;
 }
 
 #scheme {
-  flex: 1;
+  flex: 1 1 0;
   width: 100%;
   min-height: 0;
   background: #2a3a2a;
@@ -101,16 +101,20 @@ main {
 
 .notice {
   flex: none;
-  min-height: 22px;
+  height: 24px;
   padding: 2px 0;
+  overflow: hidden;
   font-size: 0.9rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: #ffd166;
 }
 
 .panels {
   display: grid;
-  flex: 1 1 48%;
+  flex: 0 0 38%;
   grid-template-columns: 320px minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr);
   gap: 8px;
   min-height: 0;
   padding: 4px 12px 8px;
@@ -276,10 +280,13 @@ tr.late td.state {
   }
 
   .panels {
+    flex: none;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
   #scheme {
+    flex: none;
     height: auto;
   }
 }

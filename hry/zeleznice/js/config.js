@@ -6,6 +6,8 @@ export const GEO = {
   dx: 40,
   sp: 50,
   edge: { W: -300, E: 1500 },
+  railMin: -700,
+  railMax: 1900,
   sig: { W: 60, E: 1140 },
   cross: { W: 130, E: 1090 },
   vmax: 8,

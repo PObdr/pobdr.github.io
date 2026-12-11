@@ -85,8 +85,8 @@ export class View {
     const hits = [];
     const tracks = game.st.tracks;
 
-    parts.push(svgLine(-40, GEO.y0, trackStart(0), GEO.y0));
-    parts.push(svgLine(trackEnd(0), GEO.y0, 1200, GEO.y0));
+    parts.push(svgLine(GEO.railMin, GEO.y0, trackStart(0), GEO.y0));
+    parts.push(svgLine(trackEnd(0), GEO.y0, GEO.railMax, GEO.y0));
 
     tracks.forEach((t) => {
       const y = rowY(t.row);
