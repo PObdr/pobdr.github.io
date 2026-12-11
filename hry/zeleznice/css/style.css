@@ -128,6 +128,10 @@ main {
   border-radius: 8px;
 }
 
+.panel.wide {
+  background: #101317;
+}
+
 .panel h2 {
   margin: 0 0 4px;
   font-size: 0.95rem;
@@ -187,33 +191,127 @@ thead th {
   background: #232930;
 }
 
-th:nth-child(1) {
-  width: 92px;
+/* Pragotron: znáky na klopných destričkách */
+.pragotron {
+  border-collapse: separate;
+  border-spacing: 0 2px;
 }
 
-th:nth-child(2) {
+.pragotron thead th {
+  background: #101317;
+  border-bottom: 1px solid #333c46;
+  font-weight: 600;
+  color: #9aa5b1;
+}
+
+.pragotron td {
+  padding: 1px 3px;
+  border-bottom: 0;
+}
+
+.pragotron th:nth-child(1) {
+  width: 96px;
+}
+
+.pragotron th:nth-child(2) {
   width: 30px;
 }
 
-th:nth-child(3),
-th:nth-child(4) {
-  width: 62px;
+.pragotron th:nth-child(3) {
+  width: 66px;
 }
 
-th:nth-child(5) {
-  width: 48px;
+.pragotron th:nth-child(4) {
+  width: 100px;
 }
 
-th:nth-child(7) {
+.pragotron th:nth-child(5) {
+  width: 50px;
+}
+
+.pragotron th:nth-child(7) {
+  width: 56px;
+}
+
+.pragotron th:nth-child(8) {
   width: 72px;
 }
 
-tr.done td {
-  color: #6b7580;
+.ch {
+  position: relative;
+  display: inline-block;
+  width: 0.75em;
+  margin: 0 1px;
+  padding: 2px 0;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  color: #f4f1e6;
+  background: linear-gradient(#1f2329 0%, #1f2329 49%, #0a0b0d 51%, #0a0b0d 100%);
+  border-radius: 2px;
 }
 
-tr.late td.state {
-  color: #ff8a80;
+.ch::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: #000;
+  content: '';
+}
+
+.flip .ch {
+  animation: flip 0.35s ease-out;
+}
+
+.flip .ch:nth-child(2) {
+  animation-delay: 0.03s;
+}
+
+.flip .ch:nth-child(3) {
+  animation-delay: 0.06s;
+}
+
+.flip .ch:nth-child(4) {
+  animation-delay: 0.09s;
+}
+
+.flip .ch:nth-child(5) {
+  animation-delay: 0.12s;
+}
+
+.flip .ch:nth-child(n + 6) {
+  animation-delay: 0.15s;
+}
+
+@keyframes flip {
+  0% {
+    transform: rotateX(-90deg);
+  }
+
+  60% {
+    transform: rotateX(18deg);
+  }
+
+  100% {
+    transform: rotateX(0);
+  }
+}
+
+.pragotron td[data-level="1"] .ch {
+  color: #ffd166;
+}
+
+.pragotron td[data-level="2"] .ch {
+  color: #ff6b5e;
+}
+
+.pragotron tr.done .ch {
+  color: #6b7580;
 }
 
 #log {

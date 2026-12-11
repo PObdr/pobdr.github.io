@@ -10,7 +10,6 @@
   <header class="topbar">
     <h1>🚆 Železnice – řízení provozu</h1>
     <div class="status">
-      <span>Čas: <strong id="clock">--:--:--</strong></span>
       <span>Body: <strong id="score">0</strong></span>
       <span id="stationName"></span>
     </div>
@@ -46,7 +45,7 @@
 
       <div class="panel wide">
         <h2>Jízdní řád</h2>
-        <table>
+        <table class="pragotron">
           <thead>
             <tr>
               <th>Vlak</th>
@@ -55,6 +54,7 @@
               <th>Odj.</th>
               <th>Kolej</th>
               <th>Stav</th>
+              <th>Zpož.</th>
               <th></th>
             </tr>
           </thead>
@@ -80,7 +80,7 @@
           <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno).</li>
           <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví.</li>
           <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu.</li>
-          <li>Za vlak je 100 bodů, za zpoždění se odečítají. Chybná kolej a čekající auta body ubírají.</li>
+          <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu.</li>
           <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
         </ul>
       </details>

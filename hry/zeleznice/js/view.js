@@ -2,16 +2,7 @@ import { GEO, KINDS } from './config.js';
 import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom } from './geometry.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
-
-const STATE_LABELS = {
-  waiting: 'Očekává se',
-  approach: 'Čeká před návěstidlem',
-  entering: 'Vjíždí',
-  running: 'Projíždí',
-  stopped: 'Ve stanici',
-  departing: 'Odjíždí',
-  done: 'Odbaven'
-};
+import { boardValues, currentDelay, delayLevel } from './timetable.js';
 
 const CROSSING_LABELS = {
   open: 'otevřen',
@@ -22,6 +13,8 @@ const CROSSING_LABELS = {
 };
 
 const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
+const BOARD_COLUMNS = 7;
+const DELAY_COLUMN = 6;
 
 function byId(id) {
   return document.getElementById(id);
@@ -39,10 +32,17 @@ function hitRect(attr, x, y, w, h) {
   return '<rect ' + attr + ' x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="transparent" style="cursor:pointer"/>';
 }
 
+// Text jako řada klopných znaků pragotronu.
+function flapText(text) {
+  return Array.from(text).map((ch) => {
+    return '<span class="ch">' + (ch === ' ' ? '&nbsp;' : ch) + '</span>';
+  }).join('');
+}
+
 // Pohled: vykresluje stav modelu do SVG a ovládacího panelu.
 export class View {
   constructor() {
-    this.tableKey = '';
+    this.board = [];
     this.logCount = -1;
   }
 
@@ -143,7 +143,6 @@ export class View {
     byId('stat').innerHTML = parts.join('');
     byId('hits').innerHTML = hits.join('');
     byId('stationName').textContent = 'Stanice ' + game.st.name;
-    this.tableKey = '';
     this.logCount = -1;
   }
 
@@ -163,6 +162,27 @@ export class View {
     byId('crossButtons').innerHTML = Object.keys(game.crossings).map((id) => {
       return '<button data-crossbtn="' + id + '"></button>';
     }).join('');
+
+    this.buildBoard(game);
+  }
+
+  // Tabule se vytvoří jednou; později se mění jen buňky, jejichž obsah se změnil.
+  buildBoard(game) {
+    const emptyCells = '<td></td>'.repeat(BOARD_COLUMNS) + '<td class="cancelCell"></td>';
+
+    byId('timetable').innerHTML = game.trains.map((t) => {
+      return '<tr data-train="' + t.no + '">' + emptyCells + '</tr>';
+    }).join('');
+
+    this.board = Array.from(byId('timetable').querySelectorAll('tr')).map((row, i) => {
+      return {
+        train: game.trains[i],
+        row: row,
+        cells: Array.from(row.querySelectorAll('td')),
+        values: [],
+        cancel: null
+      };
+    });
   }
 
   /* ---------- Dynamická vrstva ---------- */
@@ -263,7 +283,6 @@ export class View {
   /* ---------- Panel ---------- */
 
   updatePanel(game, ui) {
-    byId('clock').textContent = fmtTime(game.now, true);
     byId('score').textContent = game.totalScore();
     byId('notice').textContent = game.notice;
 
@@ -304,37 +323,35 @@ export class View {
     });
   }
 
+  // Změněné buňky se překlopením přepnou na nový text.
+  setFlap(cell, text) {
+    cell.innerHTML = flapText(text);
+    cell.classList.remove('flip');
+    void cell.offsetWidth;
+    cell.classList.add('flip');
+  }
+
   updateTimetable(game) {
-    const rows = game.trains.map((t) => {
-      let label = STATE_LABELS[t.state];
+    this.board.forEach((entry) => {
+      const t = entry.train;
+      const values = boardValues(game, t);
+      const cancel = game.canCancel(t);
 
-      if (t.state === 'approach' && t.route) {
-        label = 'Cesta postavena';
+      values.forEach((text, i) => {
+        if (entry.values[i] !== text) {
+          entry.values[i] = text;
+          this.setFlap(entry.cells[i], text);
+        }
+      });
+
+      entry.cells[DELAY_COLUMN - 1].setAttribute('data-level', delayLevel(currentDelay(game, t)));
+      entry.row.classList.toggle('done', t.state === 'done');
+
+      if (cancel !== entry.cancel) {
+        entry.cancel = cancel;
+        entry.cells[BOARD_COLUMNS].innerHTML = cancel ? '<button data-cancel="' + t.no + '">Zrušit</button>' : '';
       }
-
-      if (t.state === 'stopped' && t.route) {
-        label = 'Odjezd v ' + fmtTime(t.readyT, false);
-      }
-
-      const late = (t.state === 'approach' || t.state === 'waiting') && game.now > t.arrT + 30;
-      const cancel = game.canCancel(t) ? '<button data-cancel="' + t.no + '">Zrušit</button>' : '';
-      const cls = (t.state === 'done' ? 'done ' : '') + (late ? 'late' : '');
-
-      return '<tr class="' + cls + '">' +
-        '<td>' + t.no + '</td>' +
-        '<td>' + (t.side === 'W' ? 'Z' : 'V') + '</td>' +
-        '<td>' + fmtTime(t.arrT, false) + '</td>' +
-        '<td>' + (t.stop ? fmtTime(t.depT, false) : 'projíždí') + '</td>' +
-        '<td>' + t.planName + '</td>' +
-        '<td class="state">' + label + '</td>' +
-        '<td>' + cancel + '</td>' +
-        '</tr>';
-    }).join('');
-
-    if (rows !== this.tableKey) {
-      this.tableKey = rows;
-      byId('timetable').innerHTML = rows;
-    }
+    });
   }
 
   updateLog(game) {
