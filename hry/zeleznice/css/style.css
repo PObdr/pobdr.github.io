@@ -29,6 +29,12 @@ body {
   flex: 1;
 }
 
+.clock {
+  flex: none;
+  width: 120px;
+  height: 120px;
+}
+
 button {
   font: inherit;
   padding: 6px 12px;
@@ -57,6 +63,10 @@ button.primary {
   background: #2e8b57;
   border-color: #5fc08a;
   padding: 10px 20px;
+}
+
+.speed button {
+  min-width: 52px;
 }
 
 .scheme {
@@ -108,10 +118,30 @@ button.primary {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 6px;
+}
+
+.btnrow button {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.btnrow button[data-sidebtn],
+.btnrow button[data-crossbtn] {
+  flex: 1 1 100%;
+  text-align: left;
+}
+
+.btnrow button[data-trackbtn],
+.btnrow button[data-depbtn] {
+  flex: 0 0 auto;
+  min-width: 96px;
 }
 
 table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -121,6 +151,30 @@ td {
   padding: 3px 6px;
   text-align: left;
   border-bottom: 1px solid #333c46;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+th:nth-child(1) {
+  width: 96px;
+}
+
+th:nth-child(2) {
+  width: 32px;
+}
+
+th:nth-child(3),
+th:nth-child(4) {
+  width: 68px;
+}
+
+th:nth-child(5) {
+  width: 52px;
+}
+
+th:nth-child(7) {
+  width: 78px;
 }
 
 tr.done td {

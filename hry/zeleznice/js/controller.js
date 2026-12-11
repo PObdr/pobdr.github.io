@@ -4,12 +4,14 @@ import { STATIONS } from './stations.js';
 import { Game } from './model.js';
 import { View } from './view.js';
 import { CountdownLayer } from './countdown.js';
+import { StationClock } from './clock.js';
 
 // Řadič: propojuje vstupy uživatele, model a pohled a řídí herní smyčku.
 export class Controller {
   constructor() {
     this.view = new View();
     this.countdown = null;
+    this.clock = null;
     this.game = null;
     this.ui = { selectedSide: null, speed: 1 };
     this.lastTs = 0;
@@ -43,6 +45,10 @@ export class Controller {
 
     if (!this.countdown) {
       this.countdown = new CountdownLayer(document.getElementById('scheme'));
+    }
+
+    if (!this.clock) {
+      this.clock = new StationClock(document.querySelector('.topbar'));
     }
   }
 
@@ -177,6 +183,7 @@ export class Controller {
       this.advance(real);
       this.view.renderScene(this.game);
       this.countdown.render(this.game);
+      this.clock.render(this.game);
       this.view.updatePanel(this.game, this.ui);
     }
 
