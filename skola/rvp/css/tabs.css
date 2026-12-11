@@ -16,18 +16,18 @@ main > section > h2 {
 }
 
 #ai-helper {
-  --tab-color: #7c3aed;
-  --tab-ink: #4c1d95;
+  --tab-color: #4f46e5;
+  --tab-ink: #312e81;
 }
 
 #projects {
-  --tab-color: #475569;
-  --tab-ink: #1e293b;
+  --tab-color: #5b6f9e;
+  --tab-ink: #2f3b5e;
 }
 
 #editor {
-  --tab-color: #0f766e;
-  --tab-ink: #134e4a;
+  --tab-color: #0e7490;
+  --tab-ink: #164e63;
 }
 
 details#school {
@@ -37,21 +37,21 @@ details#school {
 }
 
 details#topic-table {
-  --tab-color: #c2410c;
-  --tab-bg: #fff7ed;
-  --tab-ink: #7c2d12;
+  --tab-color: #2563eb;
+  --tab-bg: #eff4ff;
+  --tab-ink: #1e40af;
 }
 
 details#dashboard {
-  --tab-color: #15803d;
-  --tab-bg: #f0fdf4;
-  --tab-ink: #14532d;
+  --tab-color: #0ea5e9;
+  --tab-bg: #f0f9ff;
+  --tab-ink: #075985;
 }
 
 details#overview {
-  --tab-color: #be185d;
-  --tab-bg: #fdf2f8;
-  --tab-ink: #831336;
+  --tab-color: #4f46e5;
+  --tab-bg: #eef2ff;
+  --tab-ink: #312e81;
 }
 
 #subjects > .subject:nth-child(6n + 1) {
@@ -101,6 +101,14 @@ details#overview {
 
 .subject > summary::marker {
   color: var(--tab-color, var(--primary));
+}
+
+.subject .node {
+  border-left: 3px solid var(--tab-color, var(--primary));
+}
+
+.subject .node > summary {
+  color: var(--tab-ink, var(--primary-dark));
 }
 
 .subject > summary:focus-visible,
