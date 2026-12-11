@@ -12,15 +12,19 @@ export const GEO = {
   cross: { W: 130, E: 1090 },
   vmax: 8,
   accel: 0.2,
-  timeScale: 10
+  timeScale: 10,
+  speedScale: 0.08,
+  lineKmh: 120,
+  slowKmh: 40
 };
 
 export const SIG_S = 360;
 
+// kmh = nejvyšší rychlost druhu vlaku; skutečná je omezena traťovou rychlostí GEO.lineKmh.
 export const KINDS = {
-  Os: { color: '#2f7fd1', cars: 3, carLen: 26 },
-  Sp: { color: '#d18a2f', cars: 4, carLen: 26 },
-  R: { color: '#c0392b', cars: 5, carLen: 26 },
-  Ex: { color: '#8e44ad', cars: 5, carLen: 26 },
-  Nex: { color: '#6d4c41', cars: 6, carLen: 22 }
+  Os: { color: '#2f7fd1', cars: 3, carLen: 26, kmh: 80 },
+  Sp: { color: '#d18a2f', cars: 4, carLen: 26, kmh: 100 },
+  R: { color: '#c0392b', cars: 5, carLen: 26, kmh: 120 },
+  Ex: { color: '#8e44ad', cars: 5, carLen: 26, kmh: 120 },
+  Nex: { color: '#6d4c41', cars: 6, carLen: 22, kmh: 60 }
 };

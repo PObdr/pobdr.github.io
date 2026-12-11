@@ -38,6 +38,8 @@ export class Game {
   createTrain(d, rowByName) {
     const kind = KINDS[d.kind];
     const arrT = parseTime(d.time);
+    const vmax = Math.min(kind.kmh, GEO.lineKmh) * GEO.speedScale;
+    const lead = d.stop ? 198 : 130;
 
     return {
       no: d.no,
@@ -48,7 +50,8 @@ export class Game {
       planRow: rowByName[d.plan],
       arrT: arrT,
       depT: arrT + d.dwell * 60,
-      spawnT: arrT - (d.stop ? 198 : 130),
+      vmax: vmax,
+      spawnT: arrT - lead * (GEO.vmax / vmax),
       len: 24 + kind.cars * kind.carLen,
       state: 'waiting',
       s: 0,
@@ -152,9 +155,15 @@ export class Game {
       releases.push({ res: 'Th' + out, s: path.marks.thOut });
     }
 
+    // Odbočení z hlavní koleje: od vjezdového návěstidla nejvýše 40 km/h (D1 čl. 125 a 128).
+    const slow = row === 0 ? null : {
+      from: SIG_S,
+      to: mode === 'through' ? path.marks.thOut + t.len : path.length
+    };
+
     t.path = path;
     t.row = row;
-    t.route = { mode: mode, row: row, locks: locks, releases: releases };
+    t.route = { mode: mode, row: row, locks: locks, releases: releases, slow: slow };
     this.lock(t, locks);
 
     this.notice = '';
@@ -209,6 +218,9 @@ export class Game {
 
     const path = buildPath(t.side, 'depart', row);
 
+    // Odjezd z jiné než hlavní koleje: do poslední výhybky nejvýše 40 km/h (D1 čl. 126).
+    const slow = row === 0 ? null : { from: 0, to: path.marks.thOut + t.len };
+
     t.prev = { path: t.path, s: t.s };
     t.path = path;
     t.s = 0;
@@ -217,6 +229,7 @@ export class Game {
       mode: 'depart',
       row: row,
       locks: locks,
+      slow: slow,
       releases: [
         { res: 'T' + row, s: path.marks.trkOut },
         { res: 'Th' + out, s: path.marks.thOut }
@@ -338,7 +351,7 @@ export class Game {
         }
       }
 
-      // Vozidla nepředjíždíí, drží odstup za tím, které jede před nimi.
+      // Vozidla nepředjíždí, drží odstup za tím, které jede před nimi.
       this.vehicles.forEach((o) => {
         if (o !== v && o.cx === v.cx && o.lane === v.lane && (o.y - v.y) * dir > 0) {
           const limit = o.y - dir * (o.len / 2 + half + VEHICLE_GAP);
@@ -375,7 +388,7 @@ export class Game {
 
       t.state = 'approach';
       t.s = 0;
-      t.v = GEO.vmax;
+      t.v = t.vmax;
       t.path = approachPath(t.side);
       t.lineIn = true;
       this.owner['Line' + t.side] = t.no;
@@ -421,6 +434,40 @@ export class Game {
     }
   }
 
+  // Nejvyšší dovolená rychlost: rychlost vlaku, v zóně odbočení 40 km/h; před zónou plynulé zpomalení.
+  speedCap(t) {
+    const zone = t.route && t.route.slow;
+
+    if (!zone || t.s >= zone.to) {
+      return t.vmax;
+    }
+
+    const slow = GEO.slowKmh * GEO.speedScale;
+
+    if (t.s >= zone.from) {
+      return Math.min(t.vmax, slow);
+    }
+
+    return Math.min(t.vmax, Math.sqrt(slow * slow + 2 * GEO.accel * (zone.from - t.s)));
+  }
+
+  // Vjezd do zóny odbočení vyšší rychlostí než 40 km/h (D1 čl. 125).
+  checkSpeeding(t) {
+    const zone = t.route && t.route.slow;
+    const limit = GEO.slowKmh * GEO.speedScale;
+
+    if (!zone || zone.checked || t.s < zone.from) {
+      return;
+    }
+
+    zone.checked = true;
+
+    if (t.v > limit * 1.15) {
+      t.penalty += 20;
+      this.log(t.no + ' vjelo do výhybek rychlostí ' + Math.round(t.v / GEO.speedScale) + ' km/h, limit ' + GEO.slowKmh + ' km/h (D1 čl. 125), −20 b.', 'bad');
+    }
+  }
+
   stepTrain(t, dt) {
     if (t.state === 'waiting' || t.state === 'done') {
       return;
@@ -455,7 +502,7 @@ export class Game {
 
     const dist = limit - t.s;
     const allowed = Math.sqrt(2 * GEO.accel * Math.max(0, dist));
-    const target = Math.min(GEO.vmax, allowed);
+    const target = Math.min(this.speedCap(t), allowed);
 
     if (t.v < target) {
       t.v = Math.min(target, t.v + GEO.accel * dt);
@@ -464,6 +511,7 @@ export class Game {
     }
 
     t.s += t.v * dt;
+    this.checkSpeeding(t);
 
     if (limit !== Infinity && limit - t.s < 0.3) {
       t.s = limit;
@@ -505,7 +553,7 @@ export class Game {
 
   finishTrain(t) {
     if (t.route.mode === 'through') {
-      const freeRun = t.path.length / GEO.vmax;
+      const freeRun = t.path.length / t.vmax;
 
       this.recordTrain(t, Math.max(0, this.now - t.spawnT - freeRun));
     }
