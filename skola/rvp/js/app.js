@@ -122,6 +122,15 @@ function keyOf(outcome) {
   return outcome.kind + '|' + outcome.area + '|' + outcome.field;
 }
 
+function normalizeText(text) {
+  return String(text == null ? '' : text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function normalizeSubject(subject) {
   subject.hours = subject.hours || {};
   subject.fields = subject.fields || [];
@@ -293,7 +302,7 @@ function renderOutcomePicker(subject, topic, container, onChange) {
   const pool = subjectOutcomes(subject);
 
   if (pool.length === 0) {
-    container.appendChild(element('p', 'Nejdříve přidejte předmětu obor, ze kterého se výstupy berou.', 'warning'));
+    container.appendChild(element('p', 'Nejdříve přidejte předmětu obor, ze kterého se výstupy berou, nebo výstup vyhledejte výše.', 'warning'));
     return;
   }
 
@@ -367,19 +376,153 @@ function renderOutcomePicker(subject, topic, container, onChange) {
   });
 }
 
-function renderTopicCard(subject, topic, onChange, onRemove) {
+function outcomeSearchText(outcome) {
+  if (!outcome.searchText) {
+    outcome.searchText = normalizeText([
+      outcome.code,
+      outcome.text,
+      outcome.node,
+      outcome.field,
+      outcome.area
+    ].join(' '));
+  }
+
+  return outcome.searchText;
+}
+
+function renderOutcomeFinder(subject, topic, onPick) {
+  const LIMIT = 40;
+  const box = element('div', '', 'finder');
+  const input = document.createElement('input');
+  const info = element('p', '', 'stat');
+  const list = element('div', '', 'finder-results');
+  let timer = null;
+
+  input.type = 'text';
+  input.placeholder = 'Kód nebo text výstupu, např. MAT-MAT-004 nebo zlomky';
+  list.style.maxHeight = '18rem';
+  list.style.overflowY = 'auto';
+
+  function hintText(outcome) {
+    const known = subject.fields.indexOf(keyOf(outcome)) >= 0;
+
+    if (known) {
+      return ' [obor už je v předmětu]';
+    }
+
+    return ' [přidá do předmětu: ' + fieldLabel(fieldList.find(function (item) {
+      return item.key === keyOf(outcome);
+    })) + ']';
+  }
+
+  function renderResults() {
+    const words = normalizeText(input.value).split(' ').filter(Boolean);
+
+    list.innerHTML = '';
+
+    if (words.length === 0) {
+      info.textContent = '';
+      return;
+    }
+
+    const found = currentPack.outcomes.filter(function (outcome) {
+      const text = outcomeSearchText(outcome);
+
+      return words.every(function (word) {
+        return text.indexOf(word) >= 0;
+      });
+    });
+
+    info.textContent = 'Nalezeno výstupů: ' + found.length +
+      (found.length > LIMIT ? ' (zobrazeno prvních ' + LIMIT + ', upřesněte hledání)' : '');
+
+    found.slice(0, LIMIT).forEach(function (outcome) {
+      const row = element('label', '', 'outcome-row outcome');
+      const check = document.createElement('input');
+      const hint = element('small', hintText(outcome), 'warning');
+
+      check.type = 'checkbox';
+      check.checked = topic.outcomes.indexOf(outcome.code) >= 0;
+      check.addEventListener('change', function () {
+        const index = topic.outcomes.indexOf(outcome.code);
+        let fieldAdded = false;
+
+        if (check.checked && index < 0) {
+          topic.outcomes.push(outcome.code);
+
+          if (subject.fields.indexOf(keyOf(outcome)) < 0) {
+            subject.fields.push(keyOf(outcome));
+            fieldAdded = true;
+          }
+        }
+
+        if (!check.checked && index >= 0) {
+          topic.outcomes.splice(index, 1);
+        }
+
+        hint.textContent = hintText(outcome);
+        onPick(fieldAdded);
+      });
+
+      row.appendChild(check);
+      row.appendChild(document.createTextNode(' ' + outcome.code + ': ' + outcome.text + ' '));
+      row.appendChild(hint);
+      list.appendChild(row);
+    });
+  }
+
+  input.addEventListener('input', function () {
+    clearTimeout(timer);
+    timer = setTimeout(renderResults, 200);
+  });
+
+  box.appendChild(input);
+  box.appendChild(info);
+  box.appendChild(list);
+
+  return box;
+}
+
+function renderTopicCard(subject, topic, onChange, onRemove, onFieldsChanged) {
   const card = element('details', '', 'node topic');
   const summary = element('summary');
   const title = document.createElement('input');
   const picker = element('div', '', 'picker');
   const remove = element('button', term('removeTopic'), 'danger');
-  let built = false;
 
   function updateSummary() {
     summary.textContent = (topic.title || term('newTopic')) +
       (topic.grade ? ' – ' + topic.grade + '. ročník' : '') +
       ' (výstupů: ' + topic.outcomes.length + ')';
   }
+
+  function handlePickerChange() {
+    syncSubject(subject);
+    updateSummary();
+    onChange();
+    saveSoon();
+  }
+
+  function buildPicker() {
+    picker.innerHTML = '';
+    renderOutcomePicker(subject, topic, picker, handlePickerChange);
+  }
+
+  const finder = renderOutcomeFinder(subject, topic, function (fieldAdded) {
+    syncSubject(subject);
+
+    if (fieldAdded && onFieldsChanged) {
+      onFieldsChanged();
+    }
+
+    if (card.open) {
+      buildPicker();
+    }
+
+    updateSummary();
+    onChange();
+    saveSoon();
+  });
 
   title.value = topic.title;
   title.placeholder = term('topicName');
@@ -418,18 +561,15 @@ function renderTopicCard(subject, topic, onChange, onRemove) {
     card.appendChild(label);
   }
 
+  card.appendChild(element('label', 'Najít a přidat výstup (hledá podle kódu i textu v celém RVP)'));
+  card.appendChild(finder);
+
   card.appendChild(element('label', 'Výstupy, které ' + (term('topic') === 'Učivo' ? 'učivo' : 'blok') + ' naplňuje'));
   card.appendChild(picker);
 
   card.addEventListener('toggle', function () {
-    if (card.open && !built) {
-      built = true;
-      renderOutcomePicker(subject, topic, picker, function () {
-        syncSubject(subject);
-        updateSummary();
-        onChange();
-        saveSoon();
-      });
+    if (card.open) {
+      buildPicker();
     }
   });
 
@@ -505,7 +645,7 @@ function renderSubjectCard(subject, wasOpen) {
         refreshTopics();
         updateStat();
         saveSoon();
-      }));
+      }, refreshFields));
     });
   }
 
