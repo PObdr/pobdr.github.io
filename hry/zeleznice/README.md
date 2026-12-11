@@ -13,6 +13,7 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 | `js/geometry.js` | Geometrie kolejiště a trasy vlaků |
 | `js/stations.js` | Data stanic a jízdních řádů |
 | `js/vehicles.js` | Silniční vozidla na přejezdech |
+| `js/rolling-stock.js` | Vzhled lokomotiv, vozů a vagonů podle druhu vlaku |
 | `js/model.js` | Model: pravidla provozu, zámky, přejezdy, rychlosti, body |
 | `js/timetable.js` | Obsah tabule jízdního řádu: stavy a aktuální zpoždění |
 | `js/view.js` | Pohled: vykreslení SVG, ovládacího panelu a tabule |
@@ -20,6 +21,15 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 | `js/clock.js` | Nádražní hodiny |
 | `js/controller.js` | Řadič: vstupy uživatele a herní smyčka |
 | `js/main.js` | Vstupní bod |
+
+## Druhy vlaků
+
+| Druh | Vlak |
+| --- | --- |
+| Os | motorová jednotka s kabinou na obou koncích |
+| Sp | dieselová lokomotiva, osobní a patrový vůz |
+| R, Ex | elektrická lokomotiva, osobní vozy a jídelní vůz |
+| Nex | dieselová lokomotiva a směs nákladních vagonů (otevřený, krytý, cisterna, plošinový s kontejnery) |
 
 ## Pravidla z předpisu D1
 
@@ -32,7 +42,7 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 
 ## Přejezdy a jízdní řád
 
-- Přejezd se zavírá ve dvou krcích: nejdříve výstraha (blikání, závory nahoře), počínající vozidla zastaví
+- Přejezd se zavírá ve dvou krcích: nejdříve výstraha (blikání, závory nahoře), přijíždějící vozidla zastaví
   před závorou a ta na přejezdu ho opustí. Závory se spustí až po uplynutí nejkratší doby výstrahy
   a po vyjetí všech vozidel.
 - Doba jízdy vlaku se počítá simulací se stejnou fyzikou jako ve hře, včetně omezení 40 km/h přes

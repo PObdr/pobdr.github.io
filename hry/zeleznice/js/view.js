@@ -3,6 +3,7 @@ import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom } from './geometry.j
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { boardValues, currentDelay, delayLevel } from './timetable.js';
+import { carMarkup } from './rolling-stock.js';
 
 const CROSSING_LABELS = {
   open: 'otevřen',
@@ -233,6 +234,7 @@ export class View {
     });
   }
 
+  // Každé vozidlo vlaku se vykreslí podle druhu vlaku a pozice (lokomotiva, vozy, vagony).
   drawTrains(game, out) {
     game.trains.forEach((t) => {
       if (t.state === 'waiting' || t.state === 'done') {
@@ -242,13 +244,11 @@ export class View {
       const kind = KINDS[t.kind];
 
       for (let i = 0; i <= kind.cars; i++) {
-        const w = i === 0 ? 24 : kind.carLen;
         const offset = i === 0 ? 12 : 24 + (i - 1) * kind.carLen + kind.carLen / 2;
         const p = posAt(t.path, t.s - offset);
         const deg = p.a * 180 / Math.PI;
-        const fill = i === 0 ? '#222' : kind.color;
 
-        out.push('<rect x="' + (-w / 2) + '" y="-6" width="' + (w - 2) + '" height="12" rx="3" fill="' + fill + '" stroke="#fff" stroke-width="0.8" transform="translate(' + p.x + ' ' + p.y + ') rotate(' + deg + ')"/>');
+        out.push('<g transform="translate(' + p.x + ' ' + p.y + ') rotate(' + deg + ')" stroke="rgba(0, 0, 0, 0.55)" stroke-width="0.6">' + carMarkup(t, i) + '</g>');
       }
 
       const head = posAt(t.path, t.s);
