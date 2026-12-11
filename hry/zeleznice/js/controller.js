@@ -1,4 +1,5 @@
 import { GEO } from './config.js';
+import { posAt } from './geometry.js';
 import { STATIONS } from './stations.js';
 import { Game } from './model.js';
 import { View } from './view.js';
@@ -56,9 +57,66 @@ export class Controller {
     this.ui.selectedSide = null;
   }
 
+  // Vlak pod kurzorem; vlaky jsou ve vrstvě, která se překresluje, proto hledáme podle souřadnic.
+  trainAt(event) {
+    const svg = document.getElementById('scheme');
+    const point = svg.createSVGPoint();
+
+    point.x = event.clientX;
+    point.y = event.clientY;
+
+    const p = point.matrixTransform(svg.getScreenCTM().inverse());
+    let best = null;
+    let bestDist = 18;
+
+    this.game.trains.forEach((t) => {
+      if (!t.path || t.state === 'waiting' || t.state === 'done') {
+        return;
+      }
+
+      for (let offset = 0; offset <= t.len; offset += 10) {
+        const q = posAt(t.path, t.s - offset);
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+
+        if (d < bestDist) {
+          best = t;
+          bestDist = d;
+        }
+      }
+    });
+
+    return best;
+  }
+
+  onTrainClick(t) {
+    if (t.state === 'approach' && !t.route) {
+      this.selectSide(t.side);
+
+      if (this.ui.selectedSide) {
+        this.game.notice = t.no + ': vyberte kolej pro vjezd.';
+      }
+    } else if (t.state === 'stopped' && !t.route) {
+      this.game.setDepartRoute(t.row);
+    } else if (this.game.canCancel(t)) {
+      this.game.notice = 'Cesta pro ' + t.no + ' je postavena. Zrušit ji můžete v jízdním řádu.';
+    } else {
+      this.game.notice = t.no + ' už jede, cestu nelze měnit.';
+    }
+  }
+
   onClick(event) {
     if (!this.game) {
       return;
+    }
+
+    if (event.target.closest('#scheme')) {
+      const train = this.trainAt(event);
+      const choosing = this.ui.selectedSide && !(train && train.state === 'approach');
+
+      if (train && !choosing) {
+        this.onTrainClick(train);
+        return;
+      }
     }
 
     const selector = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
