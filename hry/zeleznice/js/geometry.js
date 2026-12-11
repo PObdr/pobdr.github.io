@@ -1,0 +1,168 @@
+import { GEO } from './config.js';
+
+export function rowY(row) {
+  return GEO.y0 + row * GEO.dy;
+}
+
+export function opposite(side) {
+  return side === 'W' ? 'E' : 'W';
+}
+
+export function trackStart(row) {
+  if (row === 0) {
+    return GEO.xW0;
+  }
+
+  return GEO.xW0 + (Math.abs(row) - 1) * GEO.sp + GEO.dx;
+}
+
+export function trackEnd(row) {
+  if (row === 0) {
+    return GEO.xE0 + GEO.dx;
+  }
+
+  return GEO.xE0 - (Math.abs(row) - 1) * GEO.sp;
+}
+
+// Místo zastavení čela vlaku; side = strana, odkud vlak přijel.
+export function stopX(side, row) {
+  if (side === 'W') {
+    return GEO.xE0 - Math.abs(row) * GEO.sp - 25;
+  }
+
+  return GEO.xW0 + Math.abs(row) * GEO.sp + GEO.dx + 25;
+}
+
+// Body od okraje mapy po začátek koleje (řetěz výhybek).
+export function ladder(side, row) {
+  const pts = [{ x: GEO.edge[side], y: GEO.y0 }];
+
+  if (row === 0) {
+    pts.push({ x: side === 'W' ? GEO.xW0 : GEO.xE0 + GEO.dx, y: GEO.y0 });
+    return pts;
+  }
+
+  const sgn = Math.sign(row);
+
+  for (let k = 1; k <= Math.abs(row); k++) {
+    const a = sgn * (k - 1);
+    const b = sgn * k;
+
+    if (side === 'W') {
+      const x = GEO.xW0 + (k - 1) * GEO.sp;
+
+      pts.push({ x: x, y: rowY(a) }, { x: x + GEO.dx, y: rowY(b) });
+    } else {
+      const x = GEO.xE0 + GEO.dx - (k - 1) * GEO.sp;
+
+      pts.push({ x: x, y: rowY(a) }, { x: x - GEO.dx, y: rowY(b) });
+    }
+  }
+
+  return pts;
+}
+
+export function makePath(pts, marks) {
+  const cum = [0];
+
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  }
+
+  const markDist = {};
+
+  Object.keys(marks).forEach((key) => {
+    markDist[key] = cum[marks[key]];
+  });
+
+  const cross = [];
+
+  ['W', 'E'].forEach((id) => {
+    const cx = GEO.cross[id];
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const flat = Math.abs(a.y - GEO.y0) < 0.1 && Math.abs(b.y - GEO.y0) < 0.1;
+
+      if (flat && cx >= Math.min(a.x, b.x) && cx <= Math.max(a.x, b.x)) {
+        cross.push({ id: id, s: cum[i] + Math.abs(cx - a.x) });
+      }
+    }
+  });
+
+  return { pts: pts, cum: cum, length: cum[cum.length - 1], marks: markDist, cross: cross };
+}
+
+// Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd).
+export function buildPath(side, mode, row) {
+  const out = opposite(side);
+  const stop = { x: stopX(side, row), y: rowY(row) };
+  const marks = {};
+  let pts = [];
+
+  if (mode === 'enter' || mode === 'through') {
+    pts = ladder(side, row);
+    marks.thIn = pts.length - 1;
+
+    if (mode === 'enter') {
+      pts.push(stop);
+      return makePath(pts, marks);
+    }
+  } else {
+    pts = [stop];
+  }
+
+  const exit = ladder(out, row).reverse();
+
+  marks.trkOut = pts.length;
+  pts = pts.concat(exit);
+  marks.thOut = pts.length - 2;
+
+  return makePath(pts, marks);
+}
+
+export function approachPath(side) {
+  return makePath(ladder(side, 0), {});
+}
+
+export function posAt(path, s) {
+  const pts = path.pts;
+  const cum = path.cum;
+  let i = 0;
+
+  if (s >= path.length) {
+    i = pts.length - 2;
+  } else if (s > 0) {
+    while (cum[i + 1] < s) {
+      i++;
+    }
+  }
+
+  const a = pts[i];
+  const b = pts[i + 1];
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  const d = s - cum[i];
+
+  return { x: a.x + ux * d, y: a.y + uy * d, a: Math.atan2(uy, ux) };
+}
+
+export function pathFrom(path, s) {
+  const out = [];
+
+  if (s < path.length) {
+    const p = posAt(path, Math.max(0, s));
+
+    out.push(p.x + ',' + p.y);
+  }
+
+  for (let i = 0; i < path.pts.length; i++) {
+    if (path.cum[i] > s) {
+      out.push(path.pts[i].x + ',' + path.pts[i].y);
+    }
+  }
+
+  return out.join(' ');
+}
