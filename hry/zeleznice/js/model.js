@@ -115,7 +115,7 @@ export class Game {
 
   // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
   // Projíždějícímu vlaku se postaví celá cesta, je-li volný i odjezd; jinak jen vjezdová cesta
-  // a vlak počká na koleji na odjezdovou cestu.
+  // a vlak počká na koleji na odjezdovou cestu (nebo mu ji lze postavit ještě za jízdy).
   setEnterRoute(side, row) {
     const t = this.trains.find((x) => x.side === side && x.state === 'approach' && !x.route);
 
@@ -170,7 +170,7 @@ export class Game {
     this.log('Postavena cesta pro ' + t.no + ' na kolej ' + this.trackName(row) + '.');
 
     if (waitsForExit) {
-      this.log(t.no + ' vjede na kolej ' + this.trackName(row) + ' a počká na odjezdovou cestu.');
+      this.log(t.no + ' vjede na kolej ' + this.trackName(row) + '; odjezdovou cestu můžete postavit ještě za jízdy.');
     }
 
     if (!t.stop) {
@@ -199,12 +199,32 @@ export class Game {
     }
   }
 
+  // Vlak na dané koleji, kterému lze postavit odjezd: stojící vlak, nebo projíždějící vlak,
+  // který má zatím jen vjezdovou cestu a ještě nezastavil.
+  findDepartable(row) {
+    const stopped = this.trains.find((x) => x.state === 'stopped' && x.row === row && !x.route);
+
+    if (stopped) {
+      return stopped;
+    }
+
+    return this.trains.find((x) => {
+      const entering = x.state === 'approach' || x.state === 'entering';
+
+      return entering && x.row === row && !x.stop && x.route && x.route.mode === 'enter';
+    }) || null;
+  }
+
   setDepartRoute(row) {
-    const t = this.trains.find((x) => x.state === 'stopped' && x.row === row && !x.route);
+    const t = this.findDepartable(row);
 
     if (!t) {
       this.notice = 'Na koleji ' + this.trackName(row) + ' nestojí vlak čekající na odjezd.';
       return false;
+    }
+
+    if (t.state !== 'stopped') {
+      return this.extendToThrough(t);
     }
 
     const out = opposite(t.side);
@@ -239,6 +259,42 @@ export class Game {
     this.lock(t, locks);
     this.notice = '';
     this.log('Postavena odjezdová cesta pro ' + t.no + (t.readyT > this.now ? ', odjede v ' + fmtTime(t.readyT, false) + '.' : '.'));
+
+    return true;
+  }
+
+  // Vjezdová cesta projíždějícího vlaku se za jízdy prodlouží na průjezd; vlak nezastaví.
+  // Dráha se shoduje až po konec koleje, proto zůstává poloha vlaku s beze změny.
+  extendToThrough(t) {
+    const out = opposite(t.side);
+    const exitLocks = ['Th' + out, 'Line' + out];
+    const busy = this.findBusy(t, exitLocks);
+
+    if (busy) {
+      this.notice = 'Odjezd nelze, je zamčený úsek ' + busy + ' (' + this.owner[busy] + ').';
+      return false;
+    }
+
+    const path = buildPath(t.side, 'through', t.row);
+    const route = t.route;
+    const checked = route.slow ? route.slow.checked : false;
+
+    t.path = path;
+    route.mode = 'through';
+    route.locks.push(...exitLocks);
+    route.releases.push(
+      { res: 'T' + t.row, s: path.marks.trkOut },
+      { res: 'Th' + out, s: path.marks.thOut }
+    );
+    route.slow = t.row === 0 ? null : { from: SIG_S, to: path.marks.thOut + t.len, checked: checked };
+
+    if (t.state === 'entering') {
+      t.state = 'running';
+    }
+
+    this.lock(t, exitLocks);
+    this.notice = '';
+    this.log('Postavena odjezdová cesta pro ' + t.no + ', vlak projede bez zastavení.');
 
     return true;
   }
@@ -320,7 +376,7 @@ export class Game {
     }
   }
 
-  // Na každém jedné straně silnice se objeví jedno vozidlo, je-li u okraje volné místo.
+  // Na každé straně silnice se objeví jedno vozidlo, je-li u okraje volné místo.
   spawnVehicles(crossingId) {
     [['A', -40], ['B', 460]].forEach(([lane, y]) => {
       const occupied = this.vehicles.some((o) => {

@@ -107,7 +107,7 @@ export class Controller {
       if (this.ui.selectedSide) {
         this.game.notice = t.no + ': vyberte kolej pro vjezd.';
       }
-    } else if (t.state === 'stopped' && !t.route) {
+    } else if (this.game.findDepartable(t.row) === t) {
       this.game.setDepartRoute(t.row);
     } else if (this.game.canCancel(t)) {
       this.game.notice = 'Cesta pro ' + t.no + ' je postavena. Zrušit ji můžete v jízdním řádu.';
