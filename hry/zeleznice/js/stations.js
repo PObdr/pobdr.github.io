@@ -2,7 +2,7 @@ export const STATIONS = [
   {
     id: 'lipova',
     name: 'Lipová',
-    description: 'Lehká – 3 koleje, přejezd na východním zhíčecím.',
+    description: 'Lehká – 3 koleje, přejezd na východním zhlaví.',
     start: '07:56',
     crossings: ['E'],
     tracks: [

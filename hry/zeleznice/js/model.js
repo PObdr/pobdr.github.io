@@ -1,0 +1,478 @@
+import { GEO, SIG_S, KINDS } from './config.js';
+import { opposite, buildPath, approachPath } from './geometry.js';
+import { parseTime, fmtTime } from './time.js';
+
+// Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
+export class Game {
+  constructor(station) {
+    const rowByName = {};
+
+    station.tracks.forEach((t) => {
+      rowByName[t.name] = t.row;
+    });
+
+    this.st = station;
+    this.now = parseTime(station.start);
+    this.owner = {};
+    this.crossings = {};
+    this.cars = [];
+    this.logs = [];
+    this.records = [];
+    this.roadWait = 0;
+    this.finished = false;
+    this.notice = '';
+    this.trains = station.trains.map((d) => this.createTrain(d, rowByName));
+
+    station.crossings.forEach((id) => {
+      this.crossings[id] = { id: id, state: 'open', p: 0, timer: 8 };
+    });
+
+    this.log('Směna začíná ve stanici ' + station.name + '.', 'good');
+  }
+
+  createTrain(d, rowByName) {
+    const kind = KINDS[d.kind];
+    const arrT = parseTime(d.time);
+
+    return {
+      no: d.no,
+      kind: d.kind,
+      side: d.side,
+      stop: d.stop,
+      planName: d.plan,
+      planRow: rowByName[d.plan],
+      arrT: arrT,
+      depT: arrT + d.dwell * 60,
+      spawnT: arrT - (d.stop ? 198 : 130),
+      len: 24 + kind.cars * kind.carLen,
+      state: 'waiting',
+      s: 0,
+      v: 0,
+      path: null,
+      route: null,
+      row: null,
+      lineIn: false,
+      penalty: 0,
+      delay: 0
+    };
+  }
+
+  /* ---------- Hlášení ---------- */
+
+  log(msg, cls) {
+    this.logs.unshift({ t: this.now, msg: msg, cls: cls || '' });
+  }
+
+  trackName(row) {
+    const track = this.st.tracks.find((x) => x.row === row);
+
+    return track ? track.name : String(row);
+  }
+
+  totalScore() {
+    const sum = this.records.reduce((acc, r) => acc + r.pts, 0);
+
+    return Math.round(sum - this.roadWait * 0.02);
+  }
+
+  /* ---------- Zámky ---------- */
+
+  lock(train, resources) {
+    resources.forEach((r) => {
+      this.owner[r] = train.no;
+    });
+  }
+
+  release(resource, train) {
+    if (this.owner[resource] === train.no) {
+      delete this.owner[resource];
+    }
+  }
+
+  findBusy(train, resources) {
+    return resources.find((r) => this.owner[r] && this.owner[r] !== train.no);
+  }
+
+  /* ---------- Stavění cest ---------- */
+
+  // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
+  setEnterRoute(side, row) {
+    const t = this.trains.find((x) => x.side === side && x.state === 'approach' && !x.route);
+
+    if (!t) {
+      this.notice = 'Na vjezdu ' + (side === 'W' ? 'zleva' : 'zprava') + ' nečeká žádný vlak.';
+      return false;
+    }
+
+    const out = opposite(side);
+    const mode = t.stop ? 'enter' : 'through';
+    const locks = ['Th' + side, 'T' + row];
+
+    if (mode === 'through') {
+      locks.push('Th' + out, 'Line' + out);
+    }
+
+    const busy = this.findBusy(t, locks);
+
+    if (busy) {
+      this.notice = 'Cestu nelze postavit, je zamčený úsek ' + busy + ' (' + this.owner[busy] + ').';
+      return false;
+    }
+
+    const path = buildPath(side, mode, row);
+    const releases = [{ res: 'Th' + side, s: path.marks.thIn }];
+
+    if (mode === 'through') {
+      releases.push({ res: 'T' + row, s: path.marks.trkOut });
+      releases.push({ res: 'Th' + out, s: path.marks.thOut });
+    }
+
+    t.path = path;
+    t.row = row;
+    t.route = { mode: mode, row: row, locks: locks, releases: releases };
+    this.lock(t, locks);
+
+    this.notice = '';
+    this.log('Postavena cesta pro ' + t.no + ' na kolej ' + this.trackName(row) + '.');
+
+    if (mode === 'through') {
+      this.checkThroughRules(t, row);
+    }
+
+    return true;
+  }
+
+  // Křižování a předjíždění (D1 čl. 372 odst. 5 a 6).
+  checkThroughRules(t, row) {
+    if (row !== 0) {
+      t.penalty += 30;
+      this.log(t.no + ': projíždějící vlak má jet po hlavní koleji (D1 čl. 372), −30 b.', 'bad');
+    }
+
+    const endangers = this.trains.some((o) => {
+      const track = this.st.tracks.find((x) => x.row === o.row);
+
+      return o !== t && o.state === 'stopped' && track && track.platform && Math.abs(o.row - row) === 1;
+    });
+
+    if (endangers) {
+      t.penalty += 30;
+      this.log(t.no + ' projíždí kolem nástupiště se stojícím vlakem, ohrožení cestujících (D1 čl. 372), −30 b.', 'bad');
+    }
+  }
+
+  setDepartRoute(row) {
+    const t = this.trains.find((x) => x.state === 'stopped' && x.row === row && !x.route);
+
+    if (!t) {
+      this.notice = 'Na koleji ' + this.trackName(row) + ' nestojí vlak čekající na odjezd.';
+      return false;
+    }
+
+    const out = opposite(t.side);
+    const locks = ['Th' + out, 'Line' + out];
+    const busy = this.findBusy(t, locks);
+
+    if (busy) {
+      this.notice = 'Odjezd nelze, je zamčený úsek ' + busy + ' (' + this.owner[busy] + ').';
+      return false;
+    }
+
+    const path = buildPath(t.side, 'depart', row);
+
+    t.prev = { path: t.path, s: t.s };
+    t.path = path;
+    t.s = 0;
+    t.readyT = Math.max(t.depT, t.actualArr + 30);
+    t.route = {
+      mode: 'depart',
+      row: row,
+      locks: locks,
+      releases: [
+        { res: 'T' + row, s: path.marks.trkOut },
+        { res: 'Th' + out, s: path.marks.thOut }
+      ]
+    };
+
+    this.lock(t, locks);
+    this.notice = '';
+    this.log('Postavena odjezdová cesta pro ' + t.no + (t.readyT > this.now ? ', odjede v ' + fmtTime(t.readyT, false) + '.' : '.'));
+
+    return true;
+  }
+
+  canCancel(t) {
+    return Boolean(t.route) && (t.state === 'stopped' || (t.state === 'approach' && t.s < SIG_S - 120));
+  }
+
+  cancelRoute(no) {
+    const t = this.trains.find((x) => x.no === no);
+
+    if (!t || !this.canCancel(t)) {
+      this.notice = 'Cestu už nelze zrušit.';
+      return;
+    }
+
+    t.route.locks.forEach((r) => this.release(r, t));
+
+    if (t.state === 'approach') {
+      t.path = approachPath(t.side);
+    } else {
+      this.owner['T' + t.row] = t.no;
+      t.path = t.prev.path;
+      t.s = t.prev.s;
+    }
+
+    t.route = null;
+    this.log('Zrušena cesta pro ' + t.no + '.');
+  }
+
+  /* ---------- Přejezdy a silnice ---------- */
+
+  crossingBusy(id) {
+    return this.trains.some((t) => {
+      if (!t.route || !t.path || t.state === 'done') {
+        return false;
+      }
+
+      return t.path.cross.some((c) => c.id === id && t.s - t.len < c.s + 16 && t.s > c.s - 300);
+    });
+  }
+
+  toggleCrossing(id) {
+    const c = this.crossings[id];
+
+    if (c.state === 'open' || c.state === 'opening') {
+      c.state = 'closing';
+      return;
+    }
+
+    if (this.crossingBusy(id)) {
+      this.notice = 'Přejezd ' + id + ' nelze otevřít, blíží se nebo projíždí vlak.';
+      return;
+    }
+
+    c.state = 'opening';
+  }
+
+  stepCrossing(c, dt) {
+    if (c.state === 'closing') {
+      c.p = Math.min(1, c.p + dt / 6);
+
+      if (c.p >= 1) {
+        c.state = 'closed';
+      }
+    } else if (c.state === 'opening') {
+      c.p = Math.max(0, c.p - dt / 4);
+
+      if (c.p <= 0) {
+        c.state = 'open';
+      }
+    }
+
+    c.timer -= dt;
+
+    if (c.timer <= 0) {
+      c.timer = 14 + Math.random() * 16;
+      this.cars.push({ cx: c.id, lane: 'A', y: -20 });
+      this.cars.push({ cx: c.id, lane: 'B', y: 440 });
+    }
+  }
+
+  stepCars(dt) {
+    const speed = 5;
+
+    this.cars.forEach((car) => {
+      const crossing = this.crossings[car.cx];
+      const dir = car.lane === 'A' ? 1 : -1;
+      const stopLine = GEO.y0 - dir * 30;
+      let ny = car.y + dir * speed * dt;
+
+      if (crossing.state !== 'open' && (stopLine - car.y) * dir >= 0 && (stopLine - ny) * dir <= 0) {
+        ny = stopLine;
+      }
+
+      this.cars.forEach((other) => {
+        if (other !== car && other.cx === car.cx && other.lane === car.lane) {
+          const gap = (other.y - car.y) * dir;
+
+          if (gap > 0 && (other.y - ny) * dir < 20) {
+            ny = other.y - dir * 20;
+          }
+        }
+      });
+
+      const waiting = Math.abs(ny - car.y) < 0.01;
+
+      car.y = ny;
+
+      if (waiting && car.y > -10 && car.y < 430) {
+        this.roadWait += dt;
+      }
+    });
+
+    this.cars = this.cars.filter((car) => car.y > -40 && car.y < 460);
+  }
+
+  /* ---------- Vlaky ---------- */
+
+  spawnTrains() {
+    this.trains.forEach((t) => {
+      if (t.state !== 'waiting' || this.now < t.spawnT || this.owner['Line' + t.side]) {
+        return;
+      }
+
+      t.state = 'approach';
+      t.s = 0;
+      t.v = GEO.vmax;
+      t.path = approachPath(t.side);
+      t.lineIn = true;
+      this.owner['Line' + t.side] = t.no;
+      this.log(t.no + ' se blíží od ' + (t.side === 'W' ? 'západu' : 'východu') + '.');
+    });
+  }
+
+  recordTrain(t, delay) {
+    const over = Math.max(0, delay - 30);
+    const pts = Math.max(20, 100 - Math.round(over / 6)) - t.penalty;
+
+    t.delay = delay;
+    this.records.push({ no: t.no, delay: delay, pts: pts });
+    this.log(t.no + ': zpoždění ' + Math.round(delay / 6) / 10 + ' min, ' + pts + ' b.', delay > 90 ? 'bad' : 'good');
+  }
+
+  releaseAll(t) {
+    if (t.route) {
+      t.route.locks.forEach((r) => this.release(r, t));
+    }
+  }
+
+  // Hlášení „vlak vjel celý“ (D1 čl. 307).
+  arrive(t) {
+    const track = this.st.tracks.find((x) => x.row === t.row);
+    const late = this.now - t.arrT;
+
+    this.releaseAll(t);
+    this.owner['T' + t.row] = t.no;
+    t.route = null;
+    t.state = 'stopped';
+    t.actualArr = this.now;
+
+    if (!track.platform) {
+      t.penalty += 40;
+      this.log('Vlak ' + t.no + ' vjel celý na kolej ' + track.name + ' bez nástupiště (−40 b.).', 'bad');
+    } else if (late > 30) {
+      this.log('Vlak ' + t.no + ' vjel celý na kolej ' + track.name + ' se zpožděním ' + Math.round(late / 6) / 10 + ' min.', 'bad');
+    } else {
+      this.log('Vlak ' + t.no + ' vjel celý na kolej ' + track.name + ' načas.', 'good');
+    }
+  }
+
+  stepTrain(t, dt) {
+    if (t.state === 'waiting' || t.state === 'done') {
+      return;
+    }
+
+    if (t.state === 'stopped') {
+      t.v = 0;
+
+      if (t.route && this.now >= t.readyT) {
+        t.state = 'departing';
+        this.recordTrain(t, Math.max(0, this.now - t.depT));
+      }
+
+      return;
+    }
+
+    let limit = Infinity;
+
+    if (t.state === 'approach' && !t.route) {
+      limit = SIG_S - 10;
+    } else if (t.route && t.route.mode === 'enter') {
+      limit = t.path.length;
+    }
+
+    t.path.cross.forEach((c) => {
+      const crossing = this.crossings[c.id];
+
+      if (crossing && crossing.state !== 'closed' && t.s < c.s - 34.5) {
+        limit = Math.min(limit, c.s - 35);
+      }
+    });
+
+    const dist = limit - t.s;
+    const allowed = Math.sqrt(2 * GEO.accel * Math.max(0, dist));
+    const target = Math.min(GEO.vmax, allowed);
+
+    if (t.v < target) {
+      t.v = Math.min(target, t.v + GEO.accel * dt);
+    } else {
+      t.v = Math.max(target, t.v - GEO.accel * 2 * dt);
+    }
+
+    t.s += t.v * dt;
+
+    if (limit !== Infinity && limit - t.s < 0.3) {
+      t.s = limit;
+      t.v = 0;
+    }
+
+    if (t.lineIn && t.s - t.len > SIG_S + 20) {
+      t.lineIn = false;
+      this.release('Line' + t.side, t);
+    }
+
+    if (t.state === 'approach' && t.route && t.s > SIG_S + 2) {
+      t.state = t.route.mode === 'enter' ? 'entering' : 'running';
+    }
+
+    if (t.route) {
+      t.route.releases.forEach((r) => {
+        if (!r.done && t.s - t.len > r.s) {
+          r.done = true;
+          this.release(r.res, t);
+
+          // Hlášení „vlak odjel celý“ (D1 čl. 308).
+          if (r.res === 'Th' + opposite(t.side)) {
+            this.log('Vlak ' + t.no + ' odjel celý.');
+          }
+        }
+      });
+    }
+
+    if (t.state === 'entering' && t.s >= t.path.length - 0.3) {
+      this.arrive(t);
+      return;
+    }
+
+    if ((t.state === 'running' || t.state === 'departing') && t.s - t.len > t.path.length + 5) {
+      this.finishTrain(t);
+    }
+  }
+
+  finishTrain(t) {
+    if (t.route.mode === 'through') {
+      const freeRun = t.path.length / GEO.vmax;
+
+      this.recordTrain(t, Math.max(0, this.now - t.spawnT - freeRun));
+    }
+
+    this.releaseAll(t);
+    t.route = null;
+    t.state = 'done';
+  }
+
+  tick(dt) {
+    this.now += dt;
+    this.spawnTrains();
+
+    Object.keys(this.crossings).forEach((id) => this.stepCrossing(this.crossings[id], dt));
+
+    this.stepCars(dt);
+    this.trains.forEach((t) => this.stepTrain(t, dt));
+
+    if (!this.finished && this.trains.every((t) => t.state === 'done')) {
+      this.finished = true;
+    }
+  }
+}
