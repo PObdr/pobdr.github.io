@@ -1,6 +1,11 @@
 import { GEO, SIG_S, KINDS } from './config.js';
 import { opposite, buildPath, approachPath } from './geometry.js';
 import { parseTime, fmtTime } from './time.js';
+import { createVehicle } from './vehicles.js';
+
+// Vzdálenost čela zastaveného vozidla od osy koleje (závora je cca 26 px od osy) a odstup mezi vozidly.
+const STOP_DISTANCE = 44;
+const VEHICLE_GAP = 8;
 
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
 export class Game {
@@ -15,7 +20,7 @@ export class Game {
     this.now = parseTime(station.start);
     this.owner = {};
     this.crossings = {};
-    this.cars = [];
+    this.vehicles = [];
     this.logs = [];
     this.records = [];
     this.roadWait = 0;
@@ -298,44 +303,66 @@ export class Game {
 
     if (c.timer <= 0) {
       c.timer = 14 + Math.random() * 16;
-      this.cars.push({ cx: c.id, lane: 'A', y: -20 });
-      this.cars.push({ cx: c.id, lane: 'B', y: 440 });
+      this.spawnVehicles(c.id);
     }
   }
 
-  stepCars(dt) {
-    const speed = 5;
+  // Na každém jedné straně silnice se objeví jedno vozidlo, je-li u okraje volné místo.
+  spawnVehicles(crossingId) {
+    [['A', -40], ['B', 460]].forEach(([lane, y]) => {
+      const occupied = this.vehicles.some((o) => {
+        return o.cx === crossingId && o.lane === lane && Math.abs(o.y - y) < 60;
+      });
 
-    this.cars.forEach((car) => {
-      const crossing = this.crossings[car.cx];
-      const dir = car.lane === 'A' ? 1 : -1;
-      const stopLine = GEO.y0 - dir * 30;
-      let ny = car.y + dir * speed * dt;
+      if (!occupied) {
+        this.vehicles.push(createVehicle(crossingId, lane, y));
+      }
+    });
+  }
 
-      if (crossing.state !== 'open' && (stopLine - car.y) * dir >= 0 && (stopLine - ny) * dir <= 0) {
-        ny = stopLine;
+  stepVehicles(dt) {
+    this.vehicles.forEach((v) => {
+      const crossing = this.crossings[v.cx];
+      const dir = v.lane === 'A' ? 1 : -1;
+      const half = v.len / 2;
+      const stopFront = GEO.y0 - dir * STOP_DISTANCE;
+      let ny = v.y + dir * v.speed * dt;
+
+      // Před uzavřeným přejezdem zastaví čelo vozidla před závorou.
+      if (crossing.state !== 'open') {
+        const frontNow = v.y + dir * half;
+        const frontNext = ny + dir * half;
+
+        if ((stopFront - frontNow) * dir >= -0.01 && (stopFront - frontNext) * dir < 0) {
+          ny = stopFront - dir * half;
+        }
       }
 
-      this.cars.forEach((other) => {
-        if (other !== car && other.cx === car.cx && other.lane === car.lane) {
-          const gap = (other.y - car.y) * dir;
+      // Vozidla nepředjíždíí, drží odstup za tím, které jede před nimi.
+      this.vehicles.forEach((o) => {
+        if (o !== v && o.cx === v.cx && o.lane === v.lane && (o.y - v.y) * dir > 0) {
+          const limit = o.y - dir * (o.len / 2 + half + VEHICLE_GAP);
 
-          if (gap > 0 && (other.y - ny) * dir < 20) {
-            ny = other.y - dir * 20;
+          if ((ny - limit) * dir > 0) {
+            ny = limit;
           }
         }
       });
 
-      const waiting = Math.abs(ny - car.y) < 0.01;
+      if ((ny - v.y) * dir < 0) {
+        ny = v.y;
+      }
 
-      car.y = ny;
+      const waiting = Math.abs(ny - v.y) < 0.01;
 
-      if (waiting && car.y > -10 && car.y < 430) {
+      v.y = ny;
+
+      if (waiting && v.y > -10 && v.y < 430) {
         this.roadWait += dt;
       }
     });
 
-    this.cars = this.cars.filter((car) => car.y > -40 && car.y < 460);
+    this.vehicles = this.vehicles.filter((v) => v.y > -60 && v.y < 480);
   }
 
   /* ---------- Vlaky ---------- */
@@ -494,7 +521,7 @@ export class Game {
 
     Object.keys(this.crossings).forEach((id) => this.stepCrossing(this.crossings[id], dt));
 
-    this.stepCars(dt);
+    this.stepVehicles(dt);
     this.trains.forEach((t) => this.stepTrain(t, dt));
 
     if (!this.finished && this.trains.every((t) => t.state === 'done')) {

@@ -1,0 +1,86 @@
+// Druhy silničních vozidel: délka a šířka v jednotkách schématu, rychlost v px za herní sekundu.
+const TYPES = [
+  { type: 'car', weight: 58, len: 14, width: 8, speed: 5, colors: ['#e74c3c', '#3498db', '#f4d03f', '#ecf0f1', '#2c3e50', '#58d68d', '#e67e22'] },
+  { type: 'van', weight: 10, len: 20, width: 9, speed: 4.4, colors: ['#ecf0f1', '#3498db', '#e67e22', '#95a5a6'] },
+  { type: 'truck', weight: 14, len: 34, width: 10, speed: 3.6, colors: ['#c0392b', '#2c3e50', '#16a085', '#7f8c8d'] },
+  { type: 'bus', weight: 10, len: 38, width: 10, speed: 4.2, colors: ['#f1c40f', '#e74c3c', '#ecf0f1', '#2980b9'] },
+  { type: 'tractor', weight: 8, len: 20, width: 11, speed: 2.2, colors: ['#27ae60', '#e67e22', '#c0392b'] }
+];
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function pickType() {
+  const total = TYPES.reduce((sum, t) => sum + t.weight, 0);
+  let roll = Math.random() * total;
+
+  for (const t of TYPES) {
+    roll -= t.weight;
+
+    if (roll < 0) {
+      return t;
+    }
+  }
+
+  return TYPES[0];
+}
+
+export function createVehicle(cx, lane, y) {
+  const t = pickType();
+
+  return {
+    cx: cx,
+    lane: lane,
+    y: y,
+    type: t.type,
+    len: t.len,
+    width: t.width,
+    speed: t.speed * (0.9 + Math.random() * 0.2),
+    color: pick(t.colors)
+  };
+}
+
+function rect(x, y, w, h, fill, rx) {
+  return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx || 0) + '" fill="' + fill + '"/>';
+}
+
+// Vozidlo kreslené v místních souřadnic (čelo dole); jedoucí nahoru se otočí o 180°.
+function body(v) {
+  const w = v.width;
+  const l = v.len;
+  const glass = '#bfe8ff';
+
+  switch (v.type) {
+    case 'truck':
+      return rect(-w / 2, -l / 2, w, l - 11, '#ecf0f1', 1) +
+        rect(-w / 2, l / 2 - 11, w, 11, v.color, 2) +
+        rect(-w / 2 + 1, l / 2 - 5, w - 2, 3, glass, 0);
+
+    case 'bus':
+      return rect(-w / 2, -l / 2, w, l, v.color, 3) +
+        rect(-w / 2 + 1.5, -l / 2 + 3, w - 3, l - 10, glass, 1) +
+        rect(-w / 2 + 1, l / 2 - 5, w - 2, 3, '#34495e', 0);
+
+    case 'tractor':
+      return rect(-w / 2, -l / 2 + 2, 3, 9, '#222', 1) +
+        rect(w / 2 - 3, -l / 2 + 2, 3, 9, '#222', 1) +
+        rect(-w / 2 + 2, -l / 2 + 2, w - 4, l - 4, v.color, 2) +
+        rect(-w / 2 + 3, -2, w - 6, 5, glass, 1);
+
+    case 'van':
+      return rect(-w / 2, -l / 2, w, l, v.color, 2) +
+        rect(-w / 2 + 1, l / 2 - 6, w - 2, 3, glass, 0);
+
+    default:
+      return rect(-w / 2, -l / 2, w, l, v.color, 3) +
+        rect(-w / 2 + 1, l / 2 - 6, w - 2, 3, glass, 0) +
+        rect(-w / 2 + 1, -l / 2 + 2, w - 2, 2, glass, 0);
+  }
+}
+
+export function drawVehicle(v, x) {
+  const turn = v.lane === 'A' ? 0 : 180;
+
+  return '<g transform="translate(' + x + ' ' + v.y + ') rotate(' + turn + ')">' + body(v) + '</g>';
+}

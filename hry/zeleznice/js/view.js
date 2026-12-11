@@ -1,6 +1,7 @@
 import { GEO, KINDS } from './config.js';
 import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom } from './geometry.js';
 import { fmtTime } from './time.js';
+import { drawVehicle } from './vehicles.js';
 
 const STATE_LABELS = {
   waiting: 'Očekává se',
@@ -249,11 +250,10 @@ export class View {
       out.push('<circle cx="' + (x + 24) + '" cy="' + (GEO.y0 + 40) + '" r="5" fill="' + lampFill + '"/>');
     });
 
-    game.cars.forEach((car) => {
-      const x = GEO.cross[car.cx] + (car.lane === 'A' ? -7 : 7);
-      const color = car.lane === 'A' ? '#f4d03f' : '#58d68d';
+    game.vehicles.forEach((v) => {
+      const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
 
-      out.push('<rect x="' + (x - 4) + '" y="' + (car.y - 7) + '" width="8" height="14" rx="2" fill="' + color + '"/>');
+      out.push(drawVehicle(v, x));
     });
   }
 
