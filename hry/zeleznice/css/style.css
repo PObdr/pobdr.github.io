@@ -3,7 +3,11 @@
 }
 
 body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   margin: 0;
+  overflow: hidden;
   font-family: system-ui, sans-serif;
   background: #1b1f24;
   color: #e8eaed;
@@ -11,16 +15,17 @@ body {
 
 .topbar {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 8px 16px;
+  gap: 12px;
+  padding: 4px 12px;
   background: #11151a;
 }
 
 .topbar h1 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1rem;
 }
 
 .status {
@@ -31,13 +36,14 @@ body {
 
 .clock {
   flex: none;
-  width: 120px;
-  height: 120px;
+  width: 72px;
+  height: 72px;
 }
 
 button {
   font: inherit;
-  padding: 6px 12px;
+  font-size: 0.85rem;
+  padding: 4px 10px;
   border: 1px solid #556;
   border-radius: 6px;
   background: #2b323b;
@@ -63,62 +69,77 @@ button.primary {
   background: #2e8b57;
   border-color: #5fc08a;
   padding: 10px 20px;
+  font-size: 1rem;
 }
 
 .speed button {
-  min-width: 52px;
+  min-width: 48px;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .scheme {
-  padding: 8px 16px 0;
+  display: flex;
+  flex: 1 1 52%;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 12px 0;
 }
 
 #scheme {
+  flex: 1;
   width: 100%;
-  height: auto;
+  min-height: 0;
   background: #2a3a2a;
   border-radius: 8px;
 }
 
 .notice {
-  min-height: 24px;
-  padding: 4px 0;
+  flex: none;
+  min-height: 22px;
+  padding: 2px 0;
+  font-size: 0.9rem;
   color: #ffd166;
 }
 
 .panels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 12px;
-  padding: 8px 16px 16px;
+  flex: 1 1 48%;
+  grid-template-columns: 320px minmax(0, 1fr) 320px;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 12px 8px;
 }
 
 .panel {
+  min-height: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
   background: #232930;
   border-radius: 8px;
-  padding: 10px 14px;
-}
-
-.panel.wide {
-  grid-column: span 2;
 }
 
 .panel h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+  margin: 0 0 4px;
+  font-size: 0.95rem;
 }
 
 .panel h3 {
-  margin: 10px 0 4px;
-  font-size: 0.85rem;
+  margin: 6px 0 3px;
+  font-size: 0.8rem;
   color: #9aa5b1;
 }
 
 .btnrow {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
 .btnrow button {
@@ -136,19 +157,19 @@ button.primary {
 .btnrow button[data-trackbtn],
 .btnrow button[data-depbtn] {
   flex: 0 0 auto;
-  min-width: 96px;
+  min-width: 84px;
 }
 
 table {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 th,
 td {
-  padding: 3px 6px;
+  padding: 2px 6px;
   text-align: left;
   border-bottom: 1px solid #333c46;
   overflow: hidden;
@@ -156,25 +177,31 @@ td {
   text-overflow: ellipsis;
 }
 
+thead th {
+  position: sticky;
+  top: 0;
+  background: #232930;
+}
+
 th:nth-child(1) {
-  width: 96px;
+  width: 92px;
 }
 
 th:nth-child(2) {
-  width: 32px;
+  width: 30px;
 }
 
 th:nth-child(3),
 th:nth-child(4) {
-  width: 68px;
+  width: 62px;
 }
 
 th:nth-child(5) {
-  width: 52px;
+  width: 48px;
 }
 
 th:nth-child(7) {
-  width: 78px;
+  width: 72px;
 }
 
 tr.done td {
@@ -189,9 +216,7 @@ tr.late td.state {
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 260px;
-  overflow-y: auto;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 #log li {
@@ -244,8 +269,17 @@ tr.late td.state {
   margin-right: 8px;
 }
 
-@media (max-width: 700px) {
-  .panel.wide {
-    grid-column: span 1;
+@media (max-width: 900px) {
+  body {
+    height: auto;
+    overflow: auto;
+  }
+
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #scheme {
+    height: auto;
   }
 }
