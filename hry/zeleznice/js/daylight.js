@@ -1,9 +1,10 @@
 import { GEO } from './config.js';
-import { posAt, rowY, stopX } from './geometry.js';
+import { posAt, rowY, stopX, entrySignal } from './geometry.js';
 import { darkness } from './daytime.js';
 import { brakeLightOffsets } from './vehicles.js';
 import {
   CROSSING_ACTIVE,
+  entrySides,
   entryGreen,
   departureGreen,
   crossingWarning,
@@ -166,8 +167,10 @@ export class DaylightLayer {
   signalLights(game) {
     const out = [];
 
-    ['W', 'E'].forEach((side) => {
-      out.push(lamp(GEO.sig[side], GEO.y0 - 30, entryGreen(game, side)));
+    entrySides(game).forEach((side) => {
+      const lampAt = entrySignal(side).lamp;
+
+      out.push(lamp(lampAt.x, lampAt.y, entryGreen(game, side)));
     });
 
     game.st.tracks.forEach((tr) => {

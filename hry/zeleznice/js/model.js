@@ -16,6 +16,9 @@ const EARLY_WINDOW = 20 * 60;
 // Po této době čekání u uzavřeného přejezdu řidič vypne motor (herní sekundy).
 const ENGINE_OFF_AFTER = 40;
 
+const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu' };
+const APPROACH_WORDS = { W: 'západu', E: 'východu', N: 'severu' };
+
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
 export class Game {
   constructor(station) {
@@ -208,11 +211,17 @@ export class Game {
   // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
   // Projíždějícímu vlaku se postaví celá cesta, je-li volný i odjezd; jinak jen vjezdová cesta
   // a vlak počká na koleji na odjezdovou cestu (nebo mu ji lze postavit ještě za jízdy).
+  // Ze severu vede spojka jen na vybrané koleje stanice (station.north.rows).
   setEnterRoute(side, row) {
     const t = this.findEntering(side);
 
     if (!t) {
-      this.notice = 'Pro vjezd ' + (side === 'W' ? 'zleva' : 'zprava') + ' není v nejbližších ' + EARLY_WINDOW / 60 + ' minutách naplánován žádný vlak.';
+      this.notice = 'Pro vjezd ' + ENTRY_WORDS[side] + ' není v nejbližších ' + EARLY_WINDOW / 60 + ' minutách naplánován žádný vlak.';
+      return false;
+    }
+
+    if (side === 'N' && !this.st.north.rows.includes(row)) {
+      this.notice = 'Ze severu lze vjet jen na kolej ' + this.st.north.rows.map((r) => this.trackName(r)).join(', ') + '.';
       return false;
     }
 
@@ -627,7 +636,7 @@ export class Game {
       t.path = t.route ? t.route.path : approachPath(t.side);
       t.lineIn = true;
       this.owner['Line' + t.side] = t.no;
-      this.log(t.no + ' se blíží od ' + (t.side === 'W' ? 'západu' : 'východu') + '.');
+      this.log(t.no + ' se blíží od ' + APPROACH_WORDS[t.side] + '.');
     });
   }
 

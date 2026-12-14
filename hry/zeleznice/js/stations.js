@@ -102,11 +102,12 @@ export const STATIONS = [
   {
     id: 'kutna-hora',
     name: 'Kutná Hora hl. n.',
-    description: 'Inspirováno Kutnou Horou – 4 koleje bez přejezdu; vlaky na Kutnou Horu město couvají úvratí zpět na západ.',
+    description: 'Inspirováno Kutnou Horou – 4 koleje bez přejezdu; vlaky na Kutnou Horu město couvají úvratí zpět na západ, ze severu lze vjet jen na kolej 4.',
     start: '08:00',
     crossings: [],
+    north: { rows: [-1] },
     tracks: [
-      { row: -1, name: '4', platform: false },
+      { row: -1, name: '4', platform: true },
       { row: 0, name: '1', platform: true },
       { row: 1, name: '2', platform: true },
       { row: 2, name: '3', platform: true }
@@ -114,15 +115,17 @@ export const STATIONS = [
     trains: [
       { no: 'Os 19271', kind: 'Os', side: 'W', time: '08:05', dwell: 3, stop: true, plan: '3', reverse: true },
       { no: 'Os 5918', kind: 'Os', side: 'E', time: '08:08', dwell: 2, stop: true, plan: '1' },
-      { no: 'Os 5917', kind: 'Os', side: 'W', time: '08:12', dwell: 1, stop: true, plan: '2' },
-      { no: 'Nex 52301', kind: 'Nex', side: 'E', time: '08:16', dwell: 0, stop: false, plan: '1' },
-      { no: 'Os 19273', kind: 'Os', side: 'W', time: '08:20', dwell: 3, stop: true, plan: '3', reverse: true },
-      { no: 'R 761', kind: 'R', side: 'W', time: '08:24', dwell: 1, stop: true, plan: '1' },
-      { no: 'Os 5920', kind: 'Os', side: 'E', time: '08:26', dwell: 2, stop: true, plan: '2' },
-      { no: 'Ex 571', kind: 'Ex', side: 'W', time: '08:30', dwell: 0, stop: false, plan: '1' },
-      { no: 'Os 19275', kind: 'Os', side: 'W', time: '08:33', dwell: 3, stop: true, plan: '3', reverse: true },
-      { no: 'Os 5919', kind: 'Os', side: 'E', time: '08:37', dwell: 2, stop: true, plan: '2' },
-      { no: 'Nex 52302', kind: 'Nex', side: 'W', time: '08:41', dwell: 0, stop: false, plan: '1' }
+      { no: 'Os 5931', kind: 'Os', side: 'N', time: '08:11', dwell: 2, stop: true, plan: '4' },
+      { no: 'Os 5917', kind: 'Os', side: 'W', time: '08:13', dwell: 1, stop: true, plan: '2' },
+      { no: 'Nex 52301', kind: 'Nex', side: 'E', time: '08:17', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 19273', kind: 'Os', side: 'W', time: '08:21', dwell: 3, stop: true, plan: '3', reverse: true },
+      { no: 'R 761', kind: 'R', side: 'W', time: '08:25', dwell: 1, stop: true, plan: '1' },
+      { no: 'Os 5920', kind: 'Os', side: 'E', time: '08:27', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 5933', kind: 'Os', side: 'N', time: '08:30', dwell: 2, stop: true, plan: '4', reverse: true },
+      { no: 'Ex 571', kind: 'Ex', side: 'W', time: '08:33', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 19275', kind: 'Os', side: 'W', time: '08:37', dwell: 3, stop: true, plan: '3', reverse: true },
+      { no: 'Os 5919', kind: 'Os', side: 'E', time: '08:41', dwell: 2, stop: true, plan: '2' },
+      { no: 'Nex 52302', kind: 'Nex', side: 'W', time: '08:45', dwell: 0, stop: false, plan: '1' }
     ]
   }
 ];

@@ -1,5 +1,14 @@
 import { GEO, KINDS } from './config.js';
-import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom, sideName } from './geometry.js';
+import {
+  rowY,
+  trackStart,
+  trackEnd,
+  stopX,
+  posAt,
+  pathFrom,
+  sideName,
+  entrySignal
+} from './geometry.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { carMarkup } from './rolling-stock.js';
@@ -7,6 +16,7 @@ import { TimetableBoard } from './board.js';
 import { trackLabel } from './labels.js';
 import {
   CROSSING_ACTIVE,
+  entrySides,
   entryGreen,
   departureGreen,
   crossingWarning,
@@ -21,6 +31,12 @@ const CROSSING_LABELS = {
   closing: 'zavírá se',
   closed: 'zavřen',
   opening: 'otevírá se'
+};
+
+const ENTRY_LABELS = {
+  W: 'Vjezd zleva (Z)',
+  E: 'Vjezd zprava (V)',
+  N: 'Vjezd ze severu (S)'
 };
 
 function byId(id) {
@@ -157,8 +173,17 @@ export class View {
       hits.push(hitRect('data-cross="' + id + '"', x - 22, GEO.y0 - 60, 44, 120));
     });
 
-    ['W', 'E'].forEach((side) => {
-      hits.push(hitRect('data-sig="' + side + '"', GEO.sig[side] - 20, GEO.y0 - 50, 40, 40));
+    if (game.st.north) {
+      const junction = { x: trackStart(GEO.northRow), y: rowY(GEO.northRow) };
+
+      parts.push(svgLine(GEO.northEdge.x, GEO.northEdge.y, junction.x, junction.y));
+      parts.push('<text x="205" y="40" text-anchor="end" fill="#fff" font-size="14">sever (S)</text>');
+    }
+
+    entrySides(game).forEach((side) => {
+      const lampAt = entrySignal(side).lamp;
+
+      hits.push(hitRect('data-sig="' + side + '"', lampAt.x - 20, lampAt.y - 20, 40, 40));
     });
 
     parts.push('<text x="-30" y="20" fill="#fff" font-size="14">← západ (Z)</text>');
@@ -171,9 +196,9 @@ export class View {
   }
 
   buildPanel(game) {
-    byId('entryButtons').innerHTML =
-      '<button data-sidebtn="W"></button>' +
-      '<button data-sidebtn="E"></button>';
+    byId('entryButtons').innerHTML = entrySides(game).map((side) => {
+      return '<button data-sidebtn="' + side + '"></button>';
+    }).join('');
 
     byId('trackButtons').innerHTML = game.st.tracks.map((t) => {
       return '<button data-trackbtn="' + t.row + '">Kolej ' + t.name + (t.platform ? ' 🚉' : '') + '</button>';
@@ -221,11 +246,11 @@ export class View {
 
   // Návěstidla: vjezdové na každé straně a odjezdové u každé koleje (viz signals.js).
   drawSignals(game, out) {
-    ['W', 'E'].forEach((side) => {
-      const x = GEO.sig[side];
+    entrySides(game).forEach((side) => {
+      const signal = entrySignal(side);
 
-      out.push('<line x1="' + x + '" y1="' + GEO.y0 + '" x2="' + x + '" y2="' + (GEO.y0 - 24) + '" stroke="#ccc" stroke-width="3"/>');
-      out.push(lamp(x, GEO.y0 - 30, entryGreen(game, side)));
+      out.push('<line x1="' + signal.base.x + '" y1="' + signal.base.y + '" x2="' + signal.lamp.x + '" y2="' + signal.lamp.y + '" stroke="#ccc" stroke-width="3"/>');
+      out.push(lamp(signal.lamp.x, signal.lamp.y, entryGreen(game, side)));
     });
 
     game.st.tracks.forEach((tr) => {
@@ -299,11 +324,10 @@ export class View {
     document.querySelectorAll('[data-sidebtn]').forEach((b) => {
       const side = b.getAttribute('data-sidebtn');
       const train = game.findEntering(side);
-      const label = side === 'W' ? 'Vjezd zleva (Z)' : 'Vjezd zprava (V)';
       const early = train && train.state === 'waiting' ? ' (předem, ' + fmtTime(train.arrT, false) + ')' : '';
 
       b.classList.toggle('active', ui.selectedSide === side);
-      b.textContent = label + (train ? ' – ' + train.no + early : '');
+      b.textContent = ENTRY_LABELS[side] + (train ? ' – ' + train.no + early : '');
     });
 
     document.querySelectorAll('[data-trackbtn]').forEach((b) => {
