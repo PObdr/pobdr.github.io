@@ -1,7 +1,11 @@
 import { GEO } from './config.js';
+import { posAt, stopX } from './geometry.js';
 
-// Odjezdové návěstidlo je kousek za místem zastavení; po přejetí čela vlaku přepadne na Stůj.
-const DEPARTURE_SIGNAL_S = 21;
+// Perioda blikání výkličníku (reálné milisekundy), nezávisle na rychlosti herního času.
+const WARNING_BLINK_MS = 800;
+
+// Odjezdové návěstidlo je 19 px za místem zastavení ve směru jízdy.
+const DEPARTURE_SIGNAL_OFFSET = 19;
 
 // Vjezdové návěstidlo: Volno, když je postavena cesta pro nejbližší vlak z dané strany
 // (příjezdí-li vlak bez cesty, svítí Stůj).
@@ -14,12 +18,29 @@ export function entryGreen(game, side) {
   return !unrouted && queue.some((t) => t.route);
 }
 
-// Odjezdové návěstidlo koleje: Volno do chvíle, kdy čelo vlaku návěstidlo přejede a obsadí
-// první úsek za ním; pak přepadne na Stůj.
+function departureX(side, row) {
+  return side === 'W'
+    ? stopX('W', row) + DEPARTURE_SIGNAL_OFFSET
+    : stopX('E', row) - DEPARTURE_SIGNAL_OFFSET;
+}
+
+// Odjezdové návěstidlo koleje: Volno, je-li postavena odjezdová nebo průjezdová cesta, a
+// do chvíle, kdy čelo vlaku návěstidlo přejede; pak přepadne na Stůj.
 export function departureGreen(game, row, side) {
+  const x = departureX(side, row);
+
   return game.trains.some((t) => {
-    return t.route && t.route.mode === 'depart' && t.row === row && t.side === side &&
-      t.state !== 'done' && t.s <= DEPARTURE_SIGNAL_S;
+    if (!t.route || !t.path || t.row !== row || t.side !== side || t.state === 'done') {
+      return false;
+    }
+
+    if (t.route.mode !== 'depart' && t.route.mode !== 'through') {
+      return false;
+    }
+
+    const head = posAt(t.path, t.s).x;
+
+    return side === 'W' ? head <= x + 2 : head >= x - 2;
   });
 }
 
@@ -37,10 +58,15 @@ export function crossingWarning(game, id) {
   });
 }
 
-// Žlutý výkličník nad přejezdem.
+// Blikání výkličníku: viditelný v každé druhé periodě.
+export function warningVisible() {
+  return Math.floor(Date.now() / WARNING_BLINK_MS) % 2 === 0;
+}
+
+// Žlutý výkličník přímo na přejezdu.
 export function warningMarker(id) {
   const x = GEO.cross[id];
-  const y = GEO.y0 - 92;
+  const y = GEO.y0;
 
   return '<polygon points="' + (x - 13) + ',' + (y + 11) + ' ' + (x + 13) + ',' + (y + 11) + ' ' + x + ',' + (y - 14) + '" ' +
     'fill="#f1c40f" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>' +

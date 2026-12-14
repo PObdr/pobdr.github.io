@@ -1,7 +1,7 @@
 import { GEO } from './config.js';
 import { posAt, rowY, stopX } from './geometry.js';
 import { darkness } from './daytime.js';
-import { entryGreen, departureGreen, crossingWarning, warningMarker } from './signals.js';
+import { entryGreen, departureGreen, crossingWarning, warningMarker, warningVisible } from './signals.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -160,7 +160,7 @@ export class DaylightLayer {
           '<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="' + color + '"/>');
       });
 
-      if (blink && crossingWarning(game, id)) {
+      if (warningVisible() && crossingWarning(game, id)) {
         out.push(warningMarker(id));
       }
     });

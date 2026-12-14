@@ -3,7 +3,7 @@ import { rowY, stopX } from './geometry.js';
 import { View } from './view.js';
 import { FlapLine } from './flap.js';
 import { boardValues, currentDelay, delayLevel } from './timetable.js';
-import { entryGreen, departureGreen, crossingWarning, warningMarker } from './signals.js';
+import { entryGreen, departureGreen, crossingWarning, warningMarker, warningVisible } from './signals.js';
 import { fmtTime } from './time.js';
 
 // Počet znaků v každém sloupci tabule: vlak, strana, příjezd, odjezd, kolej, stav, zpoždění.
@@ -142,7 +142,7 @@ export class LiveView extends View {
   drawCrossings(game, out) {
     super.drawCrossings(game, out);
 
-    if (Math.floor(game.now * 2) % 2 !== 0) {
+    if (!warningVisible()) {
       return;
     }
 
