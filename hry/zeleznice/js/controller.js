@@ -141,6 +141,7 @@ export class Controller {
       percent: trains.length ? score / (trains.length * 100) : 0,
       handled: g.records.length,
       crossed: this.crossed.size,
+      hasCrossings: Object.keys(g.crossings).length > 0,
       penalty: g.penaltyTotal ? g.penaltyTotal() : trains.reduce((sum, t) => sum + t.penalty, 0),
       maxDelay: g.records.reduce((m, r) => Math.max(m, r.delay), 0),
       roadWait: g.roadWait,
@@ -193,14 +194,17 @@ export class Controller {
     body.insertAdjacentHTML('beforeend', extra);
   }
 
-  // Vlak, jehož konec už minul přejezd, se počítá jako odbavený přes přejezd.
+  // Vlak, jehož konec už minul přejezd stanice, se počítá jako odbavený přes přejezd.
+  // Cesta počítá přejezdy na obou zhlavích, proto se berou jen ty, které stanice skutečně má.
   countCrossings() {
+    const crossings = this.game.crossings;
+
     this.game.trains.forEach((t) => {
       if (this.crossed.has(t.no) || !t.path || !t.route) {
         return;
       }
 
-      if (t.path.cross.some((c) => t.s - t.len > c.s + 16)) {
+      if (t.path.cross.some((c) => crossings[c.id] && t.s - t.len > c.s + 16)) {
         this.crossed.add(t.no);
       }
     });

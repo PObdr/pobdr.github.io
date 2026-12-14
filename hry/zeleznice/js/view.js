@@ -43,7 +43,7 @@ function barrierLine(x1, y1, x2, y2, color, extra) {
   return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + color + '" stroke-width="5" ' + (extra || '') + '/>';
 }
 
-// Červená-bílá pruhovaná závora v pohledu shora: spuštěná závora je rameno přes silnici,
+// Červeno-bílá pruhovaná závora v pohledu shora: spuštěná závora je rameno přes silnici,
 // zvednutá je vidět jen sloupek.
 function drawBarrier(b) {
   const post = '<circle cx="' + b.x + '" cy="' + b.y + '" r="4" fill="#333" stroke="#fff" stroke-width="1"/>';
@@ -85,14 +85,18 @@ export class View {
     byId('overlay').classList.toggle('hidden', !visible);
   }
 
+  // Řádek o čekání aut se zobrazí jen u stanic, které mají přejezd.
   showResults(game) {
     const rows = game.records.map((r) => {
       return '<tr><td>' + r.no + '</td><td>' + Math.round(r.delay / 6) / 10 + ' min</td><td>' + r.pts + '</td></tr>';
     }).join('');
+    const roadWait = Object.keys(game.crossings).length
+      ? '<p>Čekání aut na přejezdech: ' + Math.round(game.roadWait / 60) + ' auto-minut.</p>'
+      : '';
 
     byId('resultsBody').innerHTML =
       '<p>Celkem bodů: <strong>' + game.totalScore() + '</strong> (z ' + game.trains.length * 100 + ')</p>' +
-      '<p>Čekání aut na přejezdech: ' + Math.round(game.roadWait / 60) + ' auto-minut.</p>' +
+      roadWait +
       '<table><thead><tr><th>Vlak</th><th>Zpoždění</th><th>Body</th></tr></thead><tbody>' + rows + '</tbody></table>';
 
     byId('results').classList.remove('hidden');
@@ -253,7 +257,7 @@ export class View {
     });
   }
 
-  // Přejezdy: závory, výstražné lampy, silniční vozidla a výkličník u přejezdu s postavenou cestou.
+  // Přejezdy: závory, výstražné lampy, silniční vozidla a výkřičník u přejezdu s postavenou cestou.
   drawCrossings(game, out) {
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];

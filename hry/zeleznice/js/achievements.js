@@ -55,8 +55,8 @@ export const ACHIEVEMENTS = [
   {
     id: 'roads',
     name: 'Plynulá silnice',
-    desc: 'Dokonči směnu s čekáním aut do 2 auto-minut.',
-    test: (c) => c.completed && c.roadWait <= 120
+    desc: 'Dokonči směnu na stanici s přejezdem s čekáním aut do 2 auto-minut.',
+    test: (c) => c.completed && c.hasCrossings && c.roadWait <= 120
   },
   {
     id: 'night',
