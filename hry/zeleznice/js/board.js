@@ -1,8 +1,8 @@
 import { FlapLine } from './flap.js';
 import { boardValues, currentDelay, delayLevel } from './timetable.js';
 
-// Počet znaků v každém sloupci tabule: vlak, strana, příjezd, odjezd, kolej, stav, zpoždění.
-const BOARD_WIDTHS = [9, 1, 5, 8, 3, 15, 3];
+// Počet znaků v každém sloupci tabule: vlak, směr, příjezd, odjezd, kolej, stav, zpoždění.
+const BOARD_WIDTHS = [9, 3, 5, 8, 3, 15, 3];
 const BOARD_COLUMNS = BOARD_WIDTHS.length;
 const DELAY_COLUMN = 6;
 

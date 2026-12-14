@@ -65,11 +65,16 @@ export function stateLabel(t) {
   return STATE_LABELS[t.state];
 }
 
-// Hodnoty buněk jednoho řádku tabule: vlak, strana, příjezd, odjezd, kolej, stav, zpoždění.
+// Směr vlaku: odkud přijede a kam pojede (Z, V, S), např. Z-S.
+export function directionText(t) {
+  return sideName(t.side) + '-' + sideName(t.to);
+}
+
+// Hodnoty buněk jednoho řádku tabule: vlak, směr, příjezd, odjezd, kolej, stav, zpoždění.
 export function boardValues(game, t) {
   return [
     t.no,
-    sideName(t.side),
+    directionText(t),
     fmtTime(t.arrT, false),
     t.stop ? fmtTime(t.depT, false) : 'projíždí',
     t.planName,

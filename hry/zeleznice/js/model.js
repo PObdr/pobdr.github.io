@@ -19,6 +19,15 @@ const ENGINE_OFF_AFTER = 40;
 const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu' };
 const APPROACH_WORDS = { W: 'západu', E: 'východu', N: 'severu' };
 
+// Vlak západu a severu zastaví u východního konce koleje, vlak z východu u západního. Odjíždí-li
+// opačným koncem, než přijel (např. ze západu na sever), musí couvat.
+function needsReverse(side, to) {
+  const arrivedAtEast = side !== 'E';
+  const leavesAtEast = to === 'E';
+
+  return arrivedAtEast !== leavesAtEast;
+}
+
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
 export class Game {
   constructor(station) {
@@ -49,13 +58,14 @@ export class Game {
 
   // Vlak se objeví tak brzy, aby při včas postavené cestě dorazil na plánovanou kolej přesně podle
   // jízdního řádu. Doba jízdy se počítá simulací, včetně omezení 40 km/h přes výhybky.
-  // Vlak s příznakem reverse se po zastavení vrací úvratí zpět na stranu, odkud přijel.
+  // Pole to je cílová strana vlaku (výchozí protilehlá); určuje, zda bude vlak couvat.
   createTrain(d, rowByName) {
     const kind = KINDS[d.kind];
     const arrT = parseTime(d.time);
     const vmax = Math.min(kind.kmh, GEO.lineKmh) * GEO.speedScale;
     const len = 24 + kind.cars * kind.carLen;
     const planRow = rowByName[d.plan];
+    const to = d.to || opposite(d.side);
     const throughRun = this.simulateRun(d.side, 'through', planRow, vmax, len);
     const lead = d.stop
       ? this.simulateRun(d.side, 'enter', planRow, vmax, len)
@@ -65,8 +75,9 @@ export class Game {
       no: d.no,
       kind: d.kind,
       side: d.side,
+      to: to,
       stop: d.stop,
-      reverse: Boolean(d.reverse),
+      reverse: d.stop && needsReverse(d.side, to),
       planName: d.plan,
       planRow: planRow,
       arrT: arrT,
@@ -208,10 +219,23 @@ export class Game {
       .sort((a, b) => a.arrT - b.arrT)[0] || null;
   }
 
+  // Vlaky ze severu a na sever mohou jen na vybrané koleje stanice (station.north.rows).
+  checkNorthTrack(t, row) {
+    const north = this.st.north;
+
+    if (!north || (t.side !== 'N' && t.to !== 'N') || north.rows.includes(row)) {
+      return true;
+    }
+
+    this.notice = t.no + ' jede ' + (t.side === 'N' ? 'ze severu' : 'na sever') +
+      ' a musí použít kolej ' + north.rows.map((r) => this.trackName(r)).join(', ') + '.';
+
+    return false;
+  }
+
   // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
   // Projíždějícímu vlaku se postaví celá cesta, je-li volný i odjezd; jinak jen vjezdová cesta
   // a vlak počká na koleji na odjezdovou cestu (nebo mu ji lze postavit ještě za jízdy).
-  // Ze severu vede spojka jen na vybrané koleje stanice (station.north.rows).
   setEnterRoute(side, row) {
     const t = this.findEntering(side);
 
@@ -220,12 +244,11 @@ export class Game {
       return false;
     }
 
-    if (side === 'N' && !this.st.north.rows.includes(row)) {
-      this.notice = 'Ze severu lze vjet jen na kolej ' + this.st.north.rows.map((r) => this.trackName(r)).join(', ') + '.';
+    if (!this.checkNorthTrack(t, row)) {
       return false;
     }
 
-    const out = opposite(side);
+    const out = t.to;
     const locks = ['Th' + side, 'T' + row];
     let mode = 'enter';
     let waitsForExit = false;
@@ -248,7 +271,7 @@ export class Game {
       return false;
     }
 
-    const path = buildPath(side, mode, row);
+    const path = buildPath(side, mode, row, t.len, out);
     const releases = [{ res: 'Th' + side, s: path.marks.thIn }];
 
     if (mode === 'through') {
@@ -333,8 +356,8 @@ export class Game {
       return this.extendToThrough(t);
     }
 
-    // Vlak z úvrati odjíždí zpět na stranu, odkud přijel; ostatní vlaky na protilehlou stranu.
-    const out = t.reverse ? t.side : opposite(t.side);
+    // Vlak odjíždí na svou cílovou stranu; odjíždí-li opačným koncem koleje, než přijel, couvá.
+    const out = t.to;
     const locks = ['Th' + out, 'Line' + out];
     const busy = this.findBusy(t, locks);
 
@@ -343,7 +366,7 @@ export class Game {
       return false;
     }
 
-    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', row, t.len);
+    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', row, t.len, out);
 
     // Odjezd z jiné než hlavní koleje: do poslední výhybky nejvýše 40 km/h (D1 čl. 126).
     const slow = this.slowZone(row, 'depart', path, t.len);
@@ -367,7 +390,8 @@ export class Game {
 
     this.lock(t, locks);
     this.notice = '';
-    this.log('Postavena odjezdová cesta pro ' + t.no + (t.reverse ? ' (vlak couvá úvratí zpět)' : '') +
+    this.log('Postavena odjezdová cesta pro ' + t.no + ' (' + sideName(t.side) + '–' + sideName(out) + ')' +
+      (t.reverse ? ', vlak couvá' : '') +
       (t.readyT > this.now ? ', odjede v ' + fmtTime(t.readyT, false) + '.' : '.'));
 
     return true;
@@ -376,7 +400,7 @@ export class Game {
   // Vjezdová cesta projíždějícího vlaku se za jízdy prodlouží na průjezd; vlak nezastaví.
   // Dráha se shoduje až po konec koleje, proto zůstává poloha vlaku s beze změny.
   extendToThrough(t) {
-    const out = opposite(t.side);
+    const out = t.to;
     const exitLocks = ['Th' + out, 'Line' + out];
     const busy = this.findBusy(t, exitLocks);
 
@@ -385,7 +409,7 @@ export class Game {
       return false;
     }
 
-    const path = buildPath(t.side, 'through', t.row);
+    const path = buildPath(t.side, 'through', t.row, t.len, out);
     const route = t.route;
     const checked = route.slow ? route.slow.checked : false;
     const zone = this.slowZone(t.row, 'through', path, t.len);

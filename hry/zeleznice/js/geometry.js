@@ -4,7 +4,7 @@ export function rowY(row) {
   return GEO.y0 + row * GEO.dy;
 }
 
-// Protilehlá strana: vlak ze západu odjíždí na východ a naopak; vlak ze severu odjíždí na východ.
+// Výchozí cílová strana: vlak ze západu odjíždí na východ a naopak; vlak ze severu odjíždí na východ.
 export function opposite(side) {
   return side === 'W' ? 'E' : (side === 'E' ? 'W' : 'E');
 }
@@ -108,13 +108,13 @@ export function makePath(pts, marks) {
   return { pts: pts, cum: cum, length: cum[cum.length - 1], marks: markDist, cross: cross };
 }
 
-// Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd) a reverse (odjezd
-// z úvratě zpět stejným zhlavím). Pro reverse je potřeba délka vlaku: nové čelo je původní konec vlaku.
-export function buildPath(side, mode, row, len) {
-  const out = opposite(side);
+// Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd) a reverse (odjezd po
+// couvání, když vlak odjíždí opačným koncem koleje, než přijel). Pro reverse je potřeba délka vlaku:
+// nové čelo je původní konec vlaku. exitSide je cílová strana (výchozí protilehlá).
+export function buildPath(side, mode, row, len, exitSide) {
+  const exitTo = exitSide || opposite(side);
   const stop = { x: stopX(side, row), y: rowY(row) };
   const marks = {};
-  let exitSide = out;
   let pts = [];
 
   if (mode === 'enter' || mode === 'through') {
@@ -129,12 +129,11 @@ export function buildPath(side, mode, row, len) {
     const dir = side === 'E' ? -1 : 1;
 
     pts = [{ x: stop.x - dir * len, y: stop.y }];
-    exitSide = side;
   } else {
     pts = [stop];
   }
 
-  const exit = ladder(exitSide, row).reverse();
+  const exit = ladder(exitTo, row).reverse();
 
   marks.trkOut = pts.length;
   pts = pts.concat(exit);
