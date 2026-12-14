@@ -16,6 +16,7 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 | `js/rolling-stock.js` | Vzhled lokomotiv, vozů a vagonů podle druhu vlaku |
 | `js/model.js` | Model: pravidla provozu, zámky, přejezdy, rychlosti, body |
 | `js/timetable.js` | Obsah tabule jízdního řádu: stavy a aktuální zpoždění |
+| `js/flap.js` | Pragotron: znaky s lístky, které se překlápějí jeden po druhém |
 | `js/view.js` | Pohled: vykreslení SVG, ovládacího panelu a tabule |
 | `js/countdown.js` | Vrstva s odpočtem do odjezdu a rychlostí vlaků |
 | `js/clock.js` | Nádražní hodiny |
@@ -48,8 +49,10 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 - Doba jízdy vlaku se počítá simulací se stejnou fyzikou jako ve hře, včetně omezení 40 km/h přes
   výhybky. Vlak se objeví tak, aby při včas postavené cestě na plánovanou kolej dorazil podle jízdního řádu.
   Zpoždění projíždějícího vlaku se měří proti ideální jízdě po plánované koleji.
-- Jízdní řád je tabule ve stylu pragotronu: znaky se překlopí jen u změněných buněk. Sloupec Zpož. ukazuje
-  minuty zpoždění, které postupně narůstají (od 30 s žlutě, od 3 min červeně).
+- Jízdní řád je tabule ve stylu pragotronu. Každý znak má bubnek s lístky v pevném pořadí (mezera, číslice,
+  písmena) a při změně se přetočí přes všechny lístky až k cílovému znaku. Horní polovina lístku padá dolů
+  a spodní se překlápí. Sloupec Zpož. ukazuje minuty zpoždění, které postupně narůstají
+  (od 30 s žlutě, od 3 min červeně).
 
 ## Nová stanice
 

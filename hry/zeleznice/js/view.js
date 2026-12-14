@@ -4,6 +4,7 @@ import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { boardValues, currentDelay, delayLevel } from './timetable.js';
 import { carMarkup } from './rolling-stock.js';
+import { FlapLine } from './flap.js';
 
 const CROSSING_LABELS = {
   open: 'otevřen',
@@ -14,7 +15,10 @@ const CROSSING_LABELS = {
 };
 
 const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
-const BOARD_COLUMNS = 7;
+
+// Počet znaků v každém sloupci tabule: vlak, strana, příjezd, odjezd, kolej, stav, zpoždění.
+const BOARD_WIDTHS = [9, 1, 5, 8, 3, 15, 3];
+const BOARD_COLUMNS = BOARD_WIDTHS.length;
 const DELAY_COLUMN = 6;
 
 function byId(id) {
@@ -31,13 +35,6 @@ function lamp(x, y, green) {
 
 function hitRect(attr, x, y, w, h) {
   return '<rect ' + attr + ' x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="transparent" style="cursor:pointer"/>';
-}
-
-// Text jako řada klopných znaků pragotronu.
-function flapText(text) {
-  return Array.from(text).map((ch) => {
-    return '<span class="ch">' + (ch === ' ' ? '&nbsp;' : ch) + '</span>';
-  }).join('');
 }
 
 // Pohled: vykresluje stav modelu do SVG a ovládacího panelu.
@@ -167,7 +164,7 @@ export class View {
     this.buildBoard(game);
   }
 
-  // Tabule se vytvoří jednou; později se mění jen buňky, jejichž obsah se změnil.
+  // Tabule se vytvoří jednou; každá buňka je řada znaků, které se překlápějí po lístcích.
   buildBoard(game) {
     const emptyCells = '<td></td>'.repeat(BOARD_COLUMNS) + '<td class="cancelCell"></td>';
 
@@ -176,10 +173,13 @@ export class View {
     }).join('');
 
     this.board = Array.from(byId('timetable').querySelectorAll('tr')).map((row, i) => {
+      const cells = Array.from(row.querySelectorAll('td'));
+
       return {
         train: game.trains[i],
         row: row,
-        cells: Array.from(row.querySelectorAll('td')),
+        cells: cells,
+        lines: BOARD_WIDTHS.map((width, column) => new FlapLine(cells[column], width)),
         values: [],
         cancel: null
       };
@@ -323,14 +323,6 @@ export class View {
     });
   }
 
-  // Změněné buňky se překlopením přepnou na nový text.
-  setFlap(cell, text) {
-    cell.innerHTML = flapText(text);
-    cell.classList.remove('flip');
-    void cell.offsetWidth;
-    cell.classList.add('flip');
-  }
-
   updateTimetable(game) {
     this.board.forEach((entry) => {
       const t = entry.train;
@@ -340,11 +332,11 @@ export class View {
       values.forEach((text, i) => {
         if (entry.values[i] !== text) {
           entry.values[i] = text;
-          this.setFlap(entry.cells[i], text);
+          entry.lines[i].setText(text);
         }
       });
 
-      entry.cells[DELAY_COLUMN - 1].setAttribute('data-level', delayLevel(currentDelay(game, t)));
+      entry.cells[DELAY_COLUMN].setAttribute('data-level', delayLevel(currentDelay(game, t)));
       entry.row.classList.toggle('done', t.state === 'done');
 
       if (cancel !== entry.cancel) {

@@ -191,7 +191,7 @@ thead th {
   background: #232930;
 }
 
-/* Pragotron: znáky na klopných destričkách */
+/* Pragotron: znaky na klopných lístcích */
 .pragotron {
   border-collapse: separate;
   border-spacing: 0 2px;
@@ -210,7 +210,7 @@ thead th {
 }
 
 .pragotron th:nth-child(1) {
-  width: 96px;
+  width: 118px;
 }
 
 .pragotron th:nth-child(2) {
@@ -237,80 +237,116 @@ thead th {
   width: 72px;
 }
 
-.ch {
+/* Jeden znak: dvě poloviny lístku a dvě překlápané poloviny nad nimi */
+.flap {
   position: relative;
   display: inline-block;
-  width: 0.75em;
+  width: 0.72em;
+  height: 1.5em;
   margin: 0 1px;
-  padding: 2px 0;
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 0.8rem;
   font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  text-transform: uppercase;
+  vertical-align: middle;
   color: #f4f1e6;
-  background: linear-gradient(#1f2329 0%, #1f2329 49%, #0a0b0d 51%, #0a0b0d 100%);
+  background: #000;
   border-radius: 2px;
+  perspective: 90px;
 }
 
-.ch::after {
+.flap .half {
   position: absolute;
-  top: 50%;
   right: 0;
   left: 0;
-  height: 1px;
-  background: #000;
-  content: '';
+  height: calc(50% - 0.5px);
+  overflow: hidden;
+  backface-visibility: hidden;
 }
 
-.flip .ch {
-  animation: flip 0.35s ease-out;
+.flap .half i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 200%;
+  font-style: normal;
+  line-height: 1.5em;
+  text-align: center;
 }
 
-.flip .ch:nth-child(2) {
-  animation-delay: 0.03s;
+.flap .top {
+  top: 0;
+  background: #20242a;
+  border-radius: 2px 2px 0 0;
 }
 
-.flip .ch:nth-child(3) {
-  animation-delay: 0.06s;
+.flap .top i {
+  top: 0;
 }
 
-.flip .ch:nth-child(4) {
-  animation-delay: 0.09s;
+.flap .bottom {
+  bottom: 0;
+  background: #15181c;
+  border-radius: 0 0 2px 2px;
 }
 
-.flip .ch:nth-child(5) {
-  animation-delay: 0.12s;
+.flap .bottom i {
+  bottom: 0;
 }
 
-.flip .ch:nth-child(n + 6) {
-  animation-delay: 0.15s;
+.flap .fall {
+  z-index: 3;
+  visibility: hidden;
 }
 
-@keyframes flip {
-  0% {
+.flap .fall.top {
+  transform-origin: 50% 100%;
+}
+
+.flap .fall.bottom {
+  transform-origin: 50% 0;
+}
+
+.flap.go .fall {
+  visibility: visible;
+}
+
+.flap.go .fall.top {
+  animation: foldTop calc(var(--step) / 2) ease-in forwards;
+}
+
+.flap.go .fall.bottom {
+  animation: foldBottom calc(var(--step) / 2) ease-out calc(var(--step) / 2) both;
+}
+
+@keyframes foldTop {
+  from {
+    transform: rotateX(0deg);
+  }
+
+  to {
     transform: rotateX(-90deg);
   }
+}
 
-  60% {
-    transform: rotateX(18deg);
+@keyframes foldBottom {
+  from {
+    transform: rotateX(90deg);
   }
 
-  100% {
-    transform: rotateX(0);
+  to {
+    transform: rotateX(0deg);
   }
 }
 
-.pragotron td[data-level="1"] .ch {
+.pragotron td[data-level="1"] .flap {
   color: #ffd166;
 }
 
-.pragotron td[data-level="2"] .ch {
+.pragotron td[data-level="2"] .flap {
   color: #ff6b5e;
 }
 
-.pragotron tr.done .ch {
+.pragotron tr.done .flap {
   color: #6b7580;
 }
 
