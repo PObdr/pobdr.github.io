@@ -4,7 +4,7 @@ import { opposite, posAt, stopX } from './geometry.js';
 // Stavy přejezdu, ve kterých blikají výstražné lampy.
 export const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
 
-// Perioda blikání výkličníku (reálné milisekundy), nezávisle na rychlosti herního času.
+// Perioda blikání výkřičníku (reálné milisekundy), nezávisle na rychlosti herního času.
 const WARNING_BLINK_MS = 800;
 
 // Odjezdové návěstidlo je 19 px za místem zastavení ve směru jízdy.
@@ -15,8 +15,13 @@ export const BARRIER_LENGTH = 40;
 const BARRIER_POST_X = 20;
 const BARRIER_POST_Y = 26;
 
+// Strany, odkud do stanice vedou vjezdy: západ a východ, případně ještě sever.
+export function entrySides(game) {
+  return game.st.north ? ['W', 'E', 'N'] : ['W', 'E'];
+}
+
 // Vjezdové návěstidlo: Volno, když je postavena cesta pro nejbližší vlak z dané strany
-// (příjezdí-li vlak bez cesty, svítí Stůj).
+// (přijíždí-li vlak bez cesty, svítí Stůj).
 export function entryGreen(game, side) {
   const queue = game.trains.filter((t) => {
     return t.side === side && (t.state === 'approach' || t.state === 'waiting');
@@ -33,8 +38,9 @@ function departureX(side, row) {
 }
 
 // Odjezdové návěstidlo koleje: Volno, je-li postavena odjezdová nebo průjezdová cesta, a
-// do chvíle, kdy čelo vlaku návěstidlo přejede; pak přepadne na Stůj. Vlak vyjíždějící z úvrati
-// odjíždí na opačnou stranu koleje, proto používá návěstidlo na opačném konci.
+// do chvíle, kdy čelo vlaku návěstidlo přejede; pak přepadne na Stůj. Vlak vyjíždějící z úvratě
+// odjíždí na opačnou stranu koleje, proto používá návěstidlo na opačném konci. Vlak ze severu
+// se na koleji chová jako vlak ze západu.
 export function departureGreen(game, row, side) {
   const x = departureX(side, row);
 
@@ -47,7 +53,8 @@ export function departureGreen(game, row, side) {
       return false;
     }
 
-    const lampSide = t.reverse && t.route.mode === 'depart' ? opposite(t.side) : t.side;
+    const trackSide = t.side === 'N' ? 'W' : t.side;
+    const lampSide = t.reverse && t.route.mode === 'depart' ? opposite(trackSide) : trackSide;
 
     if (lampSide !== side) {
       return false;
@@ -73,12 +80,12 @@ export function crossingWarning(game, id) {
   });
 }
 
-// Blikání výkličníku: viditelný v každé druhé periodě.
+// Blikání výkřičníku: viditelný v každé druhé periodě.
 export function warningVisible() {
   return Math.floor(Date.now() / WARNING_BLINK_MS) % 2 === 0;
 }
 
-// Žlutý výkličník přímo na přejezdu.
+// Žlutý výkřičník přímo na přejezdu.
 export function warningMarker(id) {
   const x = GEO.cross[id];
   const y = GEO.y0;
@@ -88,8 +95,8 @@ export function warningMarker(id) {
     '<text x="' + x + '" y="' + (y + 8) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#000">!</text>';
 }
 
-// Dvě závory přejezdu v pohledu shora: sloupek a rameno, které se spíše než otočením prodlužuje
-// (p = 0 nahoruš, 1 spuštěno). Rameno směřuje přes silnici; face je strana, ze které přijíždějí auta.
+// Dvě závory přejezdu v pohledu shora: sloupek a rameno, které se spíše než otáčením prodlužuje
+// (p = 0 nahoře, 1 spuštěno). Rameno směřuje přes silnici; face je strana, ze které přijíždějí auta.
 export function barriers(id, p) {
   const x = GEO.cross[id];
   const length = BARRIER_LENGTH * p;

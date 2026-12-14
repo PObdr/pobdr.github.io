@@ -1,16 +1,17 @@
-import { GEO } from './config.js';
+import { GEO, SIG_S } from './config.js';
 
 export function rowY(row) {
   return GEO.y0 + row * GEO.dy;
 }
 
+// Protilehlá strana: vlak ze západu odjíždí na východ a naopak; vlak ze severu odjíždí na východ.
 export function opposite(side) {
-  return side === 'W' ? 'E' : 'W';
+  return side === 'W' ? 'E' : (side === 'E' ? 'W' : 'E');
 }
 
-// Zobrazené označení strany: západ (Z) a východ (V). Interně se používají klíče W a E.
+// Zobrazené označení strany: západ (Z), východ (V) a sever (S). Interně se používají klíče W, E a N.
 export function sideName(side) {
-  return side === 'W' ? 'Z' : 'V';
+  return { W: 'Z', E: 'V', N: 'S' }[side];
 }
 
 export function trackStart(row) {
@@ -29,17 +30,25 @@ export function trackEnd(row) {
   return GEO.xE0 - (Math.abs(row) - 1) * GEO.sp;
 }
 
-// Místo zastavení čela vlaku; side = strana, odkud vlak přijel.
+// Místo zastavení čela vlaku; side = strana, odkud vlak přijel (sever se chová jako západ).
 export function stopX(side, row) {
-  if (side === 'W') {
+  if (side === 'W' || side === 'N') {
     return GEO.xE0 - Math.abs(row) * GEO.sp - 25;
   }
 
   return GEO.xW0 + Math.abs(row) * GEO.sp + GEO.dx + 25;
 }
 
-// Body od okraje mapy po začátek koleje (řetěz výhybek).
+// Body od okraje mapy po začátek koleje (řetěz výhybek). Severní spojka vede přímo na začátek
+// jedné koleje (GEO.northRow), ostatní koleje ze severu dostupné nejsou.
 export function ladder(side, row) {
+  if (side === 'N') {
+    return [
+      { x: GEO.northEdge.x, y: GEO.northEdge.y },
+      { x: trackStart(GEO.northRow), y: rowY(GEO.northRow) }
+    ];
+  }
+
   const pts = [{ x: GEO.edge[side], y: GEO.y0 }];
 
   if (row === 0) {
@@ -100,7 +109,7 @@ export function makePath(pts, marks) {
 }
 
 // Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd) a reverse (odjezd
-// z úvrati zpět stejným zhlím). Pro reverse je potřeba délka vlaku: nové čelo je původní konec vlaku.
+// z úvratě zpět stejným zhlavím). Pro reverse je potřeba délka vlaku: nové čelo je původní konec vlaku.
 export function buildPath(side, mode, row, len) {
   const out = opposite(side);
   const stop = { x: stopX(side, row), y: rowY(row) };
@@ -117,7 +126,7 @@ export function buildPath(side, mode, row, len) {
       return makePath(pts, marks);
     }
   } else if (mode === 'reverse') {
-    const dir = side === 'W' ? 1 : -1;
+    const dir = side === 'E' ? -1 : 1;
 
     pts = [{ x: stop.x - dir * len, y: stop.y }];
     exitSide = side;
@@ -177,4 +186,18 @@ export function pathFrom(path, s) {
   }
 
   return out.join(' ');
+}
+
+// Vjezdové návěstidlo strany: místo, odkud vede sloupek (base), a poloha lampy (lamp).
+// Severní návěstidlo stojí na spojce ve vzdálenosti SIG_S od jejího začátku, vlevo od ní.
+export function entrySignal(side) {
+  if (side === 'N') {
+    const p = posAt(approachPath('N'), SIG_S);
+
+    return { base: { x: p.x, y: p.y }, lamp: { x: p.x - 26, y: p.y } };
+  }
+
+  const x = GEO.sig[side];
+
+  return { base: { x: x, y: GEO.y0 }, lamp: { x: x, y: GEO.y0 - 30 } };
 }

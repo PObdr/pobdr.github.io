@@ -1,4 +1,5 @@
 import { fmtTime } from './time.js';
+import { sideName } from './geometry.js';
 
 const STATE_LABELS = {
   waiting: 'Očekává se',
@@ -68,7 +69,7 @@ export function stateLabel(t) {
 export function boardValues(game, t) {
   return [
     t.no,
-    t.side === 'W' ? 'Z' : 'V',
+    sideName(t.side),
     fmtTime(t.arrT, false),
     t.stop ? fmtTime(t.depT, false) : 'projíždí',
     t.planName,
