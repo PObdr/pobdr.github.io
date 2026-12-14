@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Železnice – řízení provozu</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/extras.css">
 </head>
 <body>
   <header class="topbar">
@@ -12,12 +14,14 @@
     <div class="status">
       <span>Body: <strong id="score">0</strong></span>
       <span id="stationName"></span>
+      <span id="phase" class="phase"></span>
     </div>
     <div class="speed">
       <button data-speed="0">⏸</button>
       <button data-speed="1">1×</button>
       <button data-speed="2">2×</button>
       <button data-speed="4">4×</button>
+      <button id="endBtn">⏹ Ukončit</button>
     </div>
   </header>
 
@@ -69,10 +73,26 @@
     </section>
   </main>
 
+  <div id="toasts" class="toasts"></div>
+
   <div id="overlay" class="overlay">
     <div class="card">
       <h2>Výběr stanice</h2>
       <div id="stationList"></div>
+
+      <div class="options">
+        <label>Denní doba <select id="daypart"></select></label>
+        <fieldset class="modes">
+          <label><input type="radio" name="mode" value="shift" checked> Směna (40 min)</label>
+          <label><input type="radio" name="mode" value="endless"> Nekonečný provoz</label>
+        </fieldset>
+      </div>
+
+      <details>
+        <summary>Úspěchy (<span id="achCount">0</span>)</summary>
+        <ul id="achList" class="achList"></ul>
+      </details>
+
       <details>
         <summary>Jak hrát</summary>
         <ul>
@@ -81,6 +101,8 @@
           <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví.</li>
           <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu.</li>
           <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu.</li>
+          <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc.</li>
+          <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit.</li>
           <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
         </ul>
       </details>

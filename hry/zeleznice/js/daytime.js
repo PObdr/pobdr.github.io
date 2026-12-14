@@ -1,0 +1,76 @@
+// Denní doby v nabídce. Výchozí směna používá ručně napsaný jízdní řád stanice.
+export const DAYPARTS = [
+  { id: 'default', label: 'Ranní směna (výchozí)', start: null },
+  { id: 'night', label: 'Noc', start: '01:50' },
+  { id: 'rush-am', label: 'Ranní špička', start: '06:20' },
+  { id: 'midday', label: 'Dopoledne', start: '10:00' },
+  { id: 'rush-pm', label: 'Odpolední špička', start: '15:40' },
+  { id: 'evening', label: 'Večer', start: '20:10' }
+];
+
+// Východ a západ slunce (hodiny) a délka soumraku.
+const SUNRISE = 6.5;
+const SUNSET = 19;
+const TWILIGHT = 1;
+
+// Relativní hustota provozu podle hodiny dne (index = hodina).
+const PASSENGER = [
+  0.15, 0.1, 0.1, 0.15, 0.4, 0.8, 1.5, 1.8, 1.4, 1.0, 0.9, 0.9,
+  1.0, 1.0, 1.1, 1.5, 1.8, 1.7, 1.2, 0.9, 0.7, 0.5, 0.35, 0.2
+];
+
+const FREIGHT = [
+  1.2, 1.3, 1.3, 1.2, 1.0, 0.8, 0.6, 0.5, 0.5, 0.6, 0.7, 0.7,
+  0.7, 0.7, 0.7, 0.6, 0.5, 0.5, 0.6, 0.8, 0.9, 1.0, 1.1, 1.2
+];
+
+function smooth(x) {
+  const t = Math.min(1, Math.max(0, x));
+
+  return t * t * (3 - 2 * t);
+}
+
+function curve(table, sec) {
+  const h = (sec / 3600) % 24;
+  const i = Math.floor(h);
+  const f = h - i;
+
+  return table[i] * (1 - f) + table[(i + 1) % 24] * f;
+}
+
+export function hourOf(sec) {
+  return (sec / 3600) % 24;
+}
+
+// Tma 0 (den) až 1 (noc); plynulý přechod kolem východu a západu slunce.
+export function darkness(sec) {
+  const h = hourOf(sec);
+
+  if (h < 12) {
+    return 1 - smooth((h - (SUNRISE - TWILIGHT / 2)) / TWILIGHT);
+  }
+
+  return smooth((h - (SUNSET - TWILIGHT / 2)) / TWILIGHT);
+}
+
+export function phaseOf(sec) {
+  const d = darkness(sec);
+
+  if (d < 0.1) {
+    return { icon: '☀️', label: 'Den' };
+  }
+
+  if (d > 0.9) {
+    return { icon: '🌙', label: 'Noc' };
+  }
+
+  return hourOf(sec) < 12 ? { icon: '🌅', label: 'Úsvit' } : { icon: '🌇', label: 'Soumrak' };
+}
+
+export function passengerFactor(sec) {
+  return curve(PASSENGER, sec);
+}
+
+export function freightFactor(sec) {
+  return curve(FREIGHT, sec);
+}

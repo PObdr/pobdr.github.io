@@ -4,23 +4,38 @@ Hra pro dispečery: řiďte provoz ve stanici na jednokolejné trati.
 
 Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte přes webový server, ne přímo ze souboru.
 
+## Start hry
+
+V menu se vybere stanice, denní doba a režim:
+
+- Směna: asi 40 minut herního času; výchozí volba používá ručně napsaný jízdní řád stanice.
+- Nekonečný provoz: jízdní řád se průběžně dogeneruje, hra běží do stisknutí Ukončit.
+- Denní doba: noc, ranní špička, dopoledne, odpolední špička, večer. Určuje hustotu provozu
+  (v noci méně osobních a víc nákladních vlaků, ve špičce hustší křižování) i světlo.
+
 ## Struktura (MVC)
 
 | Soubor | Role |
 | --- | --- |
 | `js/config.js` | Konstanty, typy vlaků a jejich rychlosti |
 | `js/time.js` | Práce s herním časem |
+| `js/daytime.js` | Denní doby, tma a hustota provozu podle hodiny |
 | `js/geometry.js` | Geometrie kolejiště a trasy vlaků |
-| `js/stations.js` | Data stanic a jízdních řádů |
+| `js/stations.js` | Data stanic a ručních jízdních řádů |
+| `js/schedule.js` | Generátor jízdních řádů podle denní doby |
 | `js/vehicles.js` | Silniční vozidla na přejezdech |
 | `js/rolling-stock.js` | Vzhled lokomotiv, vozů a vagonů podle druhu vlaku |
 | `js/model.js` | Model: pravidla provozu, zámky, přejezdy, rychlosti, body |
+| `js/session.js` | Nekonečný provoz: průběžné generování a mazání vlaků |
 | `js/timetable.js` | Obsah tabule jízdního řádu: stavy a aktuální zpoždění |
 | `js/flap.js` | Pragotron: znaky s lístky, které se překlápějí jeden po druhém |
-| `js/view.js` | Pohled: vykreslení SVG, ovládacího panelu a tabule |
+| `js/board.js` | Pohled s dynamickou tabulí jízdního řádu |
+| `js/view.js` | Pohled: vykreslení SVG a ovládacího panelu |
+| `js/daylight.js` | Vrstva světla: tma, světla vlaků a návěstidel, slunce a měsíc |
+| `js/achievements.js` | Úspěchy a rekordy (ukládají se v prohlížeči) |
 | `js/countdown.js` | Vrstva s odpočtem do odjezdu a rychlostí vlaků |
 | `js/clock.js` | Nádražní hodiny |
-| `js/controller.js` | Řadič: vstupy uživatele a herní smyčka |
+| `js/controller.js` | Řadič: menu, vstupy uživatele a herní smyčka |
 | `js/main.js` | Vstupní bod |
 
 ## Druhy vlaků
@@ -43,7 +58,7 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 
 ## Přejezdy a jízdní řád
 
-- Přejezd se zavírá ve dvou krcích: nejdříve výstraha (blikání, závory nahoře), přijíždějící vozidla zastaví
+- Přejezd se zavírá ve dvou krocích: nejdříve výstraha (blikání, závory nahoře), přijíždějící vozidla zastaví
   před závorou a ta na přejezdu ho opustí. Závory se spustí až po uplynutí nejkratší doby výstrahy
   a po vyjetí všech vozidel.
 - Doba jízdy vlaku se počítá simulací se stejnou fyzikou jako ve hře, včetně omezení 40 km/h přes
@@ -58,3 +73,4 @@ Hra běží na GitHub Pages bez sestavení (ES moduly). Lokálně ji spusťte p�
 
 Přidejte objekt do pole `STATIONS` v `js/stations.js`. Koleje se zadávají přes `row`
 (0 = průběžná, kladné hodnoty pod ní, záporné nad ní, řádky musí na sebe navazovat).
+Pro generované jízdní řády přidejte profil stanice (hustota a čísla vlaků) do `PROFILES` v `js/schedule.js`.
