@@ -63,7 +63,7 @@ Herní čas běží desetinásobně (`GEO.timeScale`): při rychlosti 1× odpov�
 
 ## Stavnění cest a návěstidla
 
-- Vjezdovou cestu lze postavit i vlaku, který se ještě neobjevil (nejvýše 20 minut předem); drжí zámky
+- Vjezdovou cestu lze postavit i vlaku, který se ještě neobjevil (nejvýše 20 minut předem); drží zámky
   a lze ji zrušit v jízdním řádu.
 - Vjezdové návěstidlo svítí Volno, je-li postavena cesta pro nejbližší vlak. Odjezdové návěstidlo koleje svítí
   Volno pro odjezdovou nebo průjezdovou cestu a po přejetí čela vlaku přepadne na Stůj.
