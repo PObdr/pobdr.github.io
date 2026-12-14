@@ -1,6 +1,9 @@
 import { GEO } from './config.js';
 import { posAt, stopX } from './geometry.js';
 
+// Stavy přejezdu, ve kterých blikají výstražné lampy.
+export const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
+
 // Perioda blikání výkličníku (reálné milisekundy), nezávisle na rychlosti herního času.
 const WARNING_BLINK_MS = 800;
 
@@ -78,7 +81,7 @@ export function warningMarker(id) {
     '<text x="' + x + '" y="' + (y + 8) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#000">!</text>';
 }
 
-// Dvě závory přejezdu v pohledu shora: sloupek a rameno, které se spší než otočením prodlužuje
+// Dvě závory přejezdu v pohledu shora: sloupek a rameno, které se spíše než otočením prodlužuje
 // (p = 0 nahoruš, 1 spuštěno). Rameno směřuje přes silnici; face je strana, ze které přijíždějí auta.
 export function barriers(id, p) {
   const x = GEO.cross[id];

@@ -2,9 +2,18 @@ import { GEO, KINDS } from './config.js';
 import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom } from './geometry.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
-import { boardValues, currentDelay, delayLevel } from './timetable.js';
 import { carMarkup } from './rolling-stock.js';
-import { FlapLine } from './flap.js';
+import { TimetableBoard } from './board.js';
+import { trackLabel } from './labels.js';
+import {
+  CROSSING_ACTIVE,
+  entryGreen,
+  departureGreen,
+  crossingWarning,
+  warningMarker,
+  warningVisible,
+  barriers
+} from './signals.js';
 
 const CROSSING_LABELS = {
   open: 'otevřen',
@@ -13,13 +22,6 @@ const CROSSING_LABELS = {
   closed: 'zavřen',
   opening: 'otevírá se'
 };
-
-const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
-
-// Počet znaků v každém sloupci tabule: vlak, strana, příjezd, odjezd, kolej, stav, zpoždění.
-const BOARD_WIDTHS = [9, 1, 5, 8, 3, 15, 3];
-const BOARD_COLUMNS = BOARD_WIDTHS.length;
-const DELAY_COLUMN = 6;
 
 function byId(id) {
   return document.getElementById(id);
@@ -37,10 +39,30 @@ function hitRect(attr, x, y, w, h) {
   return '<rect ' + attr + ' x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="transparent" style="cursor:pointer"/>';
 }
 
+function barrierLine(x1, y1, x2, y2, color, extra) {
+  return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + color + '" stroke-width="5" ' + (extra || '') + '/>';
+}
+
+// Červená-bílá pruhovaná závora v pohledu shora: spuštěná závora je rameno přes silnici,
+// zvednutá je vidět jen sloupek.
+function drawBarrier(b) {
+  const post = '<circle cx="' + b.x + '" cy="' + b.y + '" r="4" fill="#333" stroke="#fff" stroke-width="1"/>';
+
+  if (b.length < 1) {
+    return post;
+  }
+
+  const end = b.x + b.dir * b.length;
+
+  return barrierLine(b.x, b.y, end, b.y, '#fff') +
+    barrierLine(b.x, b.y, end, b.y, '#d32f2f', 'stroke-dasharray="5 5"') +
+    post;
+}
+
 // Pohled: vykresluje stav modelu do SVG a ovládacího panelu.
 export class View {
   constructor() {
-    this.board = [];
+    this.board = new TimetableBoard();
     this.logCount = -1;
   }
 
@@ -105,7 +127,7 @@ export class View {
         parts.push('<rect x="' + px + '" y="' + py + '" width="' + pw + '" height="12" fill="#cfd8dc" opacity="0.8"/>');
       }
 
-      parts.push('<text x="' + (a - 14) + '" y="' + (y + 5) + '" text-anchor="end" fill="#fff" font-size="15">' + t.name + '</text>');
+      parts.push(trackLabel(t));
       hits.push(hitRect('data-row="' + t.row + '"', a, y - 14, b - a, 28));
 
       if (t.row !== 0) {
@@ -161,29 +183,7 @@ export class View {
       return '<button data-crossbtn="' + id + '"></button>';
     }).join('');
 
-    this.buildBoard(game);
-  }
-
-  // Tabule se vytvoří jednou; každá buňka je řada znaků, které se překlápějí po lístcích.
-  buildBoard(game) {
-    const emptyCells = '<td></td>'.repeat(BOARD_COLUMNS) + '<td class="cancelCell"></td>';
-
-    byId('timetable').innerHTML = game.trains.map((t) => {
-      return '<tr data-train="' + t.no + '">' + emptyCells + '</tr>';
-    }).join('');
-
-    this.board = Array.from(byId('timetable').querySelectorAll('tr')).map((row, i) => {
-      const cells = Array.from(row.querySelectorAll('td'));
-
-      return {
-        train: game.trains[i],
-        row: row,
-        cells: cells,
-        lines: BOARD_WIDTHS.map((width, column) => new FlapLine(cells[column], width)),
-        values: [],
-        cancel: null
-      };
-    });
+    this.board.build(game);
   }
 
   /* ---------- Dynamická vrstva ---------- */
@@ -215,22 +215,18 @@ export class View {
     });
   }
 
+  // Návěstidla: vjezdové na každé straně a odjezdové u každé koleje (viz signals.js).
   drawSignals(game, out) {
     ['W', 'E'].forEach((side) => {
-      const green = game.trains.some((t) => t.side === side && t.state === 'approach' && t.route);
       const x = GEO.sig[side];
 
       out.push('<line x1="' + x + '" y1="' + GEO.y0 + '" x2="' + x + '" y2="' + (GEO.y0 - 24) + '" stroke="#ccc" stroke-width="3"/>');
-      out.push(lamp(x, GEO.y0 - 30, green));
+      out.push(lamp(x, GEO.y0 - 30, entryGreen(game, side)));
     });
 
     game.st.tracks.forEach((tr) => {
-      const departing = (side) => game.trains.some((t) => {
-        return t.route && t.route.mode === 'depart' && t.row === tr.row && t.side === side && t.state !== 'done';
-      });
-
-      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departing('W')));
-      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departing('E')));
+      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departureGreen(game, tr.row, 'W')));
+      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departureGreen(game, tr.row, 'E')));
     });
   }
 
@@ -257,27 +253,30 @@ export class View {
     });
   }
 
+  // Přejezdy: závory, výstražné lampy, silniční vozidla a výkličník u přejezdu s postavenou cestou.
   drawCrossings(game, out) {
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];
       const x = GEO.cross[id];
-      const active = CROSSING_ACTIVE.includes(c.state);
-      const flash = active && Math.floor(game.now * 2) % 2 === 0;
-      const a1 = -90 * (1 - c.p) * Math.PI / 180;
-      const a2 = (180 - 90 * (1 - c.p)) * Math.PI / 180;
+      const flash = CROSSING_ACTIVE.includes(c.state) && Math.floor(game.now * 2) % 2 === 0;
       const lampFill = flash ? '#ff3b30' : '#400';
 
-      out.push('<line x1="' + (x - 20) + '" y1="' + (GEO.y0 - 26) + '" x2="' + (x - 20 + 40 * Math.cos(a1)) + '" y2="' + (GEO.y0 - 26 + 40 * Math.sin(a1)) + '" stroke="#fff" stroke-width="5"/>');
-      out.push('<line x1="' + (x + 20) + '" y1="' + (GEO.y0 + 26) + '" x2="' + (x + 20 + 40 * Math.cos(a2)) + '" y2="' + (GEO.y0 + 26 + 40 * Math.sin(a2)) + '" stroke="#fff" stroke-width="5"/>');
+      barriers(id, c.p).forEach((b) => out.push(drawBarrier(b)));
       out.push('<circle cx="' + (x - 24) + '" cy="' + (GEO.y0 - 40) + '" r="5" fill="' + lampFill + '"/>');
       out.push('<circle cx="' + (x + 24) + '" cy="' + (GEO.y0 + 40) + '" r="5" fill="' + lampFill + '"/>');
     });
 
     game.vehicles.forEach((v) => {
-      const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
-
-      out.push(drawVehicle(v, x));
+      out.push(drawVehicle(v, GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8)));
     });
+
+    if (warningVisible()) {
+      Object.keys(game.crossings).forEach((id) => {
+        if (crossingWarning(game, id)) {
+          out.push(warningMarker(id));
+        }
+      });
+    }
   }
 
   /* ---------- Panel ---------- */
@@ -287,18 +286,20 @@ export class View {
     byId('notice').textContent = game.notice;
 
     this.updateButtons(game, ui);
-    this.updateTimetable(game);
+    this.board.update(game);
     this.updateLog(game);
   }
 
+  // Tlačítka vjezdu ukazují nejbližší vlak, i když se zatím neobjevil (cestu lze postavit předem).
   updateButtons(game, ui) {
     document.querySelectorAll('[data-sidebtn]').forEach((b) => {
       const side = b.getAttribute('data-sidebtn');
-      const waiting = game.trains.find((t) => t.side === side && t.state === 'approach' && !t.route);
+      const train = game.findEntering(side);
       const label = side === 'W' ? 'Vjezd zleva (Z)' : 'Vjezd zprava (V)';
+      const early = train && train.state === 'waiting' ? ' (předem, ' + fmtTime(train.arrT, false) + ')' : '';
 
       b.classList.toggle('active', ui.selectedSide === side);
-      b.textContent = label + (waiting ? ' – ' + waiting.no : '');
+      b.textContent = label + (train ? ' – ' + train.no + early : '');
     });
 
     document.querySelectorAll('[data-trackbtn]').forEach((b) => {
@@ -320,29 +321,6 @@ export class View {
 
     document.querySelectorAll('[data-speed]').forEach((b) => {
       b.classList.toggle('active', parseInt(b.getAttribute('data-speed'), 10) === ui.speed);
-    });
-  }
-
-  updateTimetable(game) {
-    this.board.forEach((entry) => {
-      const t = entry.train;
-      const values = boardValues(game, t);
-      const cancel = game.canCancel(t);
-
-      values.forEach((text, i) => {
-        if (entry.values[i] !== text) {
-          entry.values[i] = text;
-          entry.lines[i].setText(text);
-        }
-      });
-
-      entry.cells[DELAY_COLUMN].setAttribute('data-level', delayLevel(currentDelay(game, t)));
-      entry.row.classList.toggle('done', t.state === 'done');
-
-      if (cancel !== entry.cancel) {
-        entry.cancel = cancel;
-        entry.cells[BOARD_COLUMNS].innerHTML = cancel ? '<button data-cancel="' + t.no + '">Zrušit</button>' : '';
-      }
     });
   }
 

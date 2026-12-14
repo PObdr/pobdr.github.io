@@ -2,7 +2,15 @@ import { GEO } from './config.js';
 import { posAt, rowY, stopX } from './geometry.js';
 import { darkness } from './daytime.js';
 import { brakeLightOffsets } from './vehicles.js';
-import { entryGreen, departureGreen, crossingWarning, warningMarker, warningVisible, barriers } from './signals.js';
+import {
+  CROSSING_ACTIVE,
+  entryGreen,
+  departureGreen,
+  crossingWarning,
+  warningMarker,
+  warningVisible,
+  barriers
+} from './signals.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -18,8 +26,6 @@ const DEFS =
 
 // Tma musí zakrýt i okraje mimo výřez schématu, kudy vlaky přijíždějí.
 const OVERLAY = '<rect x="-3000" y="-3000" width="7400" height="6400" fill="';
-
-const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
 
 function glow(x, y, r, id, opacity) {
   return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="url(#' + id + ')" opacity="' + opacity.toFixed(2) + '"/>';

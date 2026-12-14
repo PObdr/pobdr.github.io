@@ -4,7 +4,7 @@ import { STATIONS } from './stations.js';
 import { Game } from './model.js';
 import { EndlessGame } from './session.js';
 import { buildSession } from './schedule.js';
-import { LiveView } from './board.js';
+import { View } from './view.js';
 import { CountdownLayer } from './countdown.js';
 import { DaylightLayer } from './daylight.js';
 import { StationClock } from './clock.js';
@@ -22,7 +22,7 @@ function byId(id) {
 // Řadič: propojuje vstupy uživatele, model a pohled a řídí herní smyčku.
 export class Controller {
   constructor() {
-    this.view = new LiveView();
+    this.view = new View();
     this.achievements = new Achievements();
     this.countdown = null;
     this.daylight = null;
