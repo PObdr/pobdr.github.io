@@ -1,6 +1,7 @@
 import { GEO } from './config.js';
 import { posAt, rowY, stopX } from './geometry.js';
 import { darkness } from './daytime.js';
+import { entryGreen, departureGreen, crossingWarning, warningMarker } from './signals.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -35,10 +36,10 @@ function cone(x, y, angle, length, halfWidth, opacity, withDot) {
     (withDot ? dot(x, y) : '');
 }
 
-function lamp(x, y, color) {
-  const id = color === '#2ecc71' ? 'glowGreen' : 'glowRed';
+function lamp(x, y, green) {
+  const color = green ? '#2ecc71' : '#e74c3c';
 
-  return glow(x, y, 14, id, 1) +
+  return glow(x, y, 14, green ? 'glowGreen' : 'glowRed', 1) +
     '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + color + '" stroke="#000"/>';
 }
 
@@ -132,18 +133,12 @@ export class DaylightLayer {
     const out = [];
 
     ['W', 'E'].forEach((side) => {
-      const green = game.trains.some((t) => t.side === side && t.state === 'approach' && t.route);
-
-      out.push(lamp(GEO.sig[side], GEO.y0 - 30, green ? '#2ecc71' : '#e74c3c'));
+      out.push(lamp(GEO.sig[side], GEO.y0 - 30, entryGreen(game, side)));
     });
 
     game.st.tracks.forEach((tr) => {
-      const departing = (side) => game.trains.some((t) => {
-        return t.route && t.route.mode === 'depart' && t.row === tr.row && t.side === side && t.state !== 'done';
-      });
-
-      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departing('W') ? '#2ecc71' : '#e74c3c'));
-      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departing('E') ? '#2ecc71' : '#e74c3c'));
+      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departureGreen(game, tr.row, 'W')));
+      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departureGreen(game, tr.row, 'E')));
     });
 
     return out.join('');
@@ -151,18 +146,23 @@ export class DaylightLayer {
 
   crossingLights(game) {
     const out = [];
+    const blink = Math.floor(game.now * 2) % 2 === 0;
 
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];
       const x = GEO.cross[id];
       const active = c.state === 'warning' || c.state === 'closing' || c.state === 'closed';
-      const flash = active && Math.floor(game.now * 2) % 2 === 0;
+      const flash = active && blink;
       const color = flash ? '#ff3b30' : '#400';
 
       [[x - 24, GEO.y0 - 40], [x + 24, GEO.y0 + 40]].forEach(([lx, ly]) => {
         out.push((flash ? glow(lx, ly, 14, 'glowRed', 1) : '') +
           '<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="' + color + '"/>');
       });
+
+      if (blink && crossingWarning(game, id)) {
+        out.push(warningMarker(id));
+      }
     });
 
     return out.join('');

@@ -10,6 +10,9 @@ const VEHICLE_GAP = 8;
 // Nejkratší doba výstrahy před spuštěním závor (herní sekundy).
 const WARNING_TIME = 6;
 
+// Cestu lze postavit předem pro vlak, který se objeví nejpozději za tuto dobu (herní sekundy).
+const EARLY_WINDOW = 20 * 60;
+
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
 export class Game {
   constructor(station) {
@@ -152,7 +155,7 @@ export class Game {
   }
 
   // Nejdřív možný odjezd: zastavující vlak podle jízdního řádu (nejméně 30 s po zastavení),
-  // vlak, který má stanicí jen projet, ihned po postavení odjezdové cesty.
+  // vlak, který má stanicí jen projít, ihned po postavení odjezdové cesty.
   readyTime(t) {
     if (t.stop) {
       return Math.max(t.depT, t.actualArr + 30);
@@ -181,14 +184,30 @@ export class Game {
 
   /* ---------- Stavění cest ---------- */
 
+  // Nejbližší vlak z dané strany, kterému lze postavit vjezd: nejdřív už přijíždějící bez cesty,
+  // jinak další naplánovaný vlak, který se brzy objeví (cestu lze postavit předem).
+  findEntering(side) {
+    const approaching = this.trains.find((x) => x.side === side && x.state === 'approach' && !x.route);
+
+    if (approaching) {
+      return approaching;
+    }
+
+    return this.trains
+      .filter((x) => {
+        return x.side === side && x.state === 'waiting' && !x.route && x.spawnT - this.now < EARLY_WINDOW;
+      })
+      .sort((a, b) => a.arrT - b.arrT)[0] || null;
+  }
+
   // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
   // Projíždějícímu vlaku se postaví celá cesta, je-li volný i odjezd; jinak jen vjezdová cesta
   // a vlak počká na koleji na odjezdovou cestu (nebo mu ji lze postavit ještě za jízdy).
   setEnterRoute(side, row) {
-    const t = this.trains.find((x) => x.side === side && x.state === 'approach' && !x.route);
+    const t = this.findEntering(side);
 
     if (!t) {
-      this.notice = 'Na vjezdu ' + (side === 'W' ? 'zleva' : 'zprava') + ' nečeká žádný vlak.';
+      this.notice = 'Pro vjezd ' + (side === 'W' ? 'zleva' : 'zprava') + ' není v nejbližších ' + EARLY_WINDOW / 60 + ' minutách naplánován žádný vlak.';
       return false;
     }
 
@@ -228,11 +247,11 @@ export class Game {
 
     t.path = path;
     t.row = row;
-    t.route = { mode: mode, row: row, locks: locks, releases: releases, slow: slow };
+    t.route = { mode: mode, row: row, path: path, locks: locks, releases: releases, slow: slow };
     this.lock(t, locks);
 
     this.notice = '';
-    this.log('Postavena cesta pro ' + t.no + ' na kolej ' + this.trackName(row) + '.');
+    this.log('Postavena cesta' + (t.state === 'waiting' ? ' předem' : '') + ' pro ' + t.no + ' na kolej ' + this.trackName(row) + '.');
 
     if (waitsForExit) {
       this.log(t.no + ' vjede na kolej ' + this.trackName(row) + '; odjezdovou cestu můžete postavit ještě za jízdy.');
@@ -313,6 +332,7 @@ export class Game {
     t.route = {
       mode: 'depart',
       row: row,
+      path: path,
       locks: locks,
       slow: slow,
       releases: [
@@ -351,6 +371,7 @@ export class Game {
 
     t.path = path;
     route.mode = 'through';
+    route.path = path;
     route.locks.push(...exitLocks);
     route.releases.push(
       { res: 'T' + t.row, s: path.marks.trkOut },
@@ -369,8 +390,13 @@ export class Game {
     return true;
   }
 
+  // Zrušit lze cestu vlaku, který se ještě neobjevil, stojícího vlaku a vlaku daleko před návěstidlem.
   canCancel(t) {
-    return Boolean(t.route) && (t.state === 'stopped' || (t.state === 'approach' && t.s < SIG_S - 120));
+    if (!t.route) {
+      return false;
+    }
+
+    return t.state === 'waiting' || t.state === 'stopped' || (t.state === 'approach' && t.s < SIG_S - 120);
   }
 
   cancelRoute(no) {
@@ -383,7 +409,10 @@ export class Game {
 
     t.route.locks.forEach((r) => this.release(r, t));
 
-    if (t.state === 'approach') {
+    if (t.state === 'waiting') {
+      t.path = null;
+      t.row = null;
+    } else if (t.state === 'approach') {
       t.path = approachPath(t.side);
     } else {
       this.owner['T' + t.row] = t.no;
@@ -534,6 +563,7 @@ export class Game {
 
   /* ---------- Vlaky ---------- */
 
+  // Vlak s cestou postavenou předem se objeví rovnou na této cestě.
   spawnTrains() {
     this.trains.forEach((t) => {
       if (t.state !== 'waiting' || this.now < t.spawnT || this.owner['Line' + t.side]) {
@@ -543,7 +573,7 @@ export class Game {
       t.state = 'approach';
       t.s = 0;
       t.v = t.vmax;
-      t.path = approachPath(t.side);
+      t.path = t.route ? t.route.path : approachPath(t.side);
       t.lineIn = true;
       this.owner['Line' + t.side] = t.no;
       this.log(t.no + ' se blíží od ' + (t.side === 'W' ? 'západu' : 'východu') + '.');

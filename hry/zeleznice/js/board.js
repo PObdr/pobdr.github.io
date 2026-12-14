@@ -1,6 +1,10 @@
+import { GEO } from './config.js';
+import { rowY, stopX } from './geometry.js';
 import { View } from './view.js';
 import { FlapLine } from './flap.js';
 import { boardValues, currentDelay, delayLevel } from './timetable.js';
+import { entryGreen, departureGreen, crossingWarning, warningMarker } from './signals.js';
+import { fmtTime } from './time.js';
 
 // Počet znaků v každém sloupci tabule: vlak, strana, příjezd, odjezd, kolej, stav, zpoždění.
 const BOARD_WIDTHS = [9, 1, 5, 8, 3, 15, 3];
@@ -15,7 +19,12 @@ function body() {
   return document.getElementById('timetable');
 }
 
-// Pohled s dynamickou tabulí: řádky se přidávají a odebírají podle toho, jak plyne čas.
+function lamp(x, y, green) {
+  return '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + (green ? '#2ecc71' : '#e74c3c') + '" stroke="#000"/>';
+}
+
+// Pohled s dynamickou tabulí (řádky se přidávají a odebírají podle času) a návěstidly, která
+// odrážejí postavené cesty předem a obsazení úsek za návěstidlem.
 export class LiveView extends View {
   buildBoard(game) {
     body().innerHTML = '';
@@ -98,6 +107,48 @@ export class LiveView extends View {
       if (cancel !== entry.cancel) {
         entry.cancel = cancel;
         entry.cells[BOARD_COLUMNS].innerHTML = cancel ? '<button data-cancel="' + t.no + '">Zrušit</button>' : '';
+      }
+    });
+  }
+
+  // Tlačítka vjezdu ukazují nejbližší vlak, i když se zatím neobjevil (cestu lze postavit předem).
+  updateButtons(game, ui) {
+    super.updateButtons(game, ui);
+
+    document.querySelectorAll('[data-sidebtn]').forEach((b) => {
+      const side = b.getAttribute('data-sidebtn');
+      const t = game.findEntering(side);
+      const label = side === 'W' ? 'Vjezd zleva (Z)' : 'Vjezd zprava (V)';
+      const early = t && t.state === 'waiting' ? ' (předem, ' + fmtTime(t.arrT, false) + ')' : '';
+
+      b.textContent = label + (t ? ' – ' + t.no + early : '');
+    });
+  }
+
+  drawSignals(game, out) {
+    ['W', 'E'].forEach((side) => {
+      const x = GEO.sig[side];
+
+      out.push('<line x1="' + x + '" y1="' + GEO.y0 + '" x2="' + x + '" y2="' + (GEO.y0 - 24) + '" stroke="#ccc" stroke-width="3"/>');
+      out.push(lamp(x, GEO.y0 - 30, entryGreen(game, side)));
+    });
+
+    game.st.tracks.forEach((tr) => {
+      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departureGreen(game, tr.row, 'W')));
+      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departureGreen(game, tr.row, 'E')));
+    });
+  }
+
+  drawCrossings(game, out) {
+    super.drawCrossings(game, out);
+
+    if (Math.floor(game.now * 2) % 2 !== 0) {
+      return;
+    }
+
+    Object.keys(game.crossings).forEach((id) => {
+      if (crossingWarning(game, id)) {
+        out.push(warningMarker(id));
       }
     });
   }
