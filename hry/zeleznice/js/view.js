@@ -1,5 +1,5 @@
 import { GEO, KINDS } from './config.js';
-import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom } from './geometry.js';
+import { rowY, trackStart, trackEnd, stopX, posAt, pathFrom, sideName } from './geometry.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { carMarkup } from './rolling-stock.js';
@@ -315,7 +315,7 @@ export class View {
     document.querySelectorAll('[data-crossbtn]').forEach((b) => {
       const c = game.crossings[b.getAttribute('data-crossbtn')];
 
-      b.textContent = 'Přejezd ' + c.id + ': ' + CROSSING_LABELS[c.state];
+      b.textContent = 'Přejezd ' + sideName(c.id) + ': ' + CROSSING_LABELS[c.state];
       b.classList.toggle('active', CROSSING_ACTIVE.includes(c.state));
     });
 

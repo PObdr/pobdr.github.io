@@ -1,4 +1,4 @@
-// Tutoriálová stanice: jeden zastavující vlak z levá a jeden průjezdový zprava, přejezd na východním zhlíví.
+// Tutoriálová stanice: jeden zastavující vlak zleva a jeden průjezdový zprava, přejezd na východním zhlaví.
 export const TUTORIAL_STATION = {
   id: 'tutorial',
   name: 'Tutoriál',
