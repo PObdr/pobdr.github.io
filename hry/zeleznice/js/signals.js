@@ -1,5 +1,5 @@
 import { GEO } from './config.js';
-import { posAt, stopX } from './geometry.js';
+import { opposite, posAt, stopX } from './geometry.js';
 
 // Stavy přejezdu, ve kterých blikají výstražné lampy.
 export const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
@@ -33,16 +33,23 @@ function departureX(side, row) {
 }
 
 // Odjezdové návěstidlo koleje: Volno, je-li postavena odjezdová nebo průjezdová cesta, a
-// do chvíle, kdy čelo vlaku návěstidlo přejede; pak přepadne na Stůj.
+// do chvíle, kdy čelo vlaku návěstidlo přejede; pak přepadne na Stůj. Vlak vyjíždějící z úvrati
+// odjíždí na opačnou stranu koleje, proto používá návěstidlo na opačném konci.
 export function departureGreen(game, row, side) {
   const x = departureX(side, row);
 
   return game.trains.some((t) => {
-    if (!t.route || !t.path || t.row !== row || t.side !== side || t.state === 'done') {
+    if (!t.route || !t.path || t.row !== row || t.state === 'done') {
       return false;
     }
 
     if (t.route.mode !== 'depart' && t.route.mode !== 'through') {
+      return false;
+    }
+
+    const lampSide = t.reverse && t.route.mode === 'depart' ? opposite(t.side) : t.side;
+
+    if (lampSide !== side) {
       return false;
     }
 

@@ -1,4 +1,4 @@
-// Tutoriálová stanice: jeden zastavující vlak z levá a jeden průjezdový zprava, přejezd na východním zhlaví.
+// Tutoriálová stanice: jeden zastavující vlak z levá a jeden průjezdový zprava, přejezd na východním zhlíví.
 export const TUTORIAL_STATION = {
   id: 'tutorial',
   name: 'Tutoriál',
@@ -38,7 +38,7 @@ const STEPS = [
     done: (s) => ['stopped', 'departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjede počátkem sloupce „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavřete tlačítkem „Přejezd E“. Závory se spustí po krátké výstraže.',
+    text: 'Vlak odjede počátkem sloupce „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavřete tlačítkem „Přejezd V“. Závory se spustí po krátké výstraže.',
     done: (s) => s.game.crossings.E.state === 'closed'
   },
   {

@@ -8,6 +8,11 @@ export function opposite(side) {
   return side === 'W' ? 'E' : 'W';
 }
 
+// Zobrazené označení strany: západ (Z) a východ (V). Interně se používají klíče W a E.
+export function sideName(side) {
+  return side === 'W' ? 'Z' : 'V';
+}
+
 export function trackStart(row) {
   if (row === 0) {
     return GEO.xW0;
@@ -94,11 +99,13 @@ export function makePath(pts, marks) {
   return { pts: pts, cum: cum, length: cum[cum.length - 1], marks: markDist, cross: cross };
 }
 
-// Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd).
-export function buildPath(side, mode, row) {
+// Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd) a reverse (odjezd
+// z úvrati zpět stejným zhlím). Pro reverse je potřeba délka vlaku: nové čelo je původní konec vlaku.
+export function buildPath(side, mode, row, len) {
   const out = opposite(side);
   const stop = { x: stopX(side, row), y: rowY(row) };
   const marks = {};
+  let exitSide = out;
   let pts = [];
 
   if (mode === 'enter' || mode === 'through') {
@@ -109,11 +116,16 @@ export function buildPath(side, mode, row) {
       pts.push(stop);
       return makePath(pts, marks);
     }
+  } else if (mode === 'reverse') {
+    const dir = side === 'W' ? 1 : -1;
+
+    pts = [{ x: stop.x - dir * len, y: stop.y }];
+    exitSide = side;
   } else {
     pts = [stop];
   }
 
-  const exit = ladder(out, row).reverse();
+  const exit = ladder(exitSide, row).reverse();
 
   marks.trkOut = pts.length;
   pts = pts.concat(exit);

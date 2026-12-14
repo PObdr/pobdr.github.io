@@ -2,7 +2,7 @@ export const STATIONS = [
   {
     id: 'lipova',
     name: 'Lipová',
-    description: 'Lehká – 3 koleje, přejezd na východním zhlaví.',
+    description: 'Lehká – 3 koleje, přejezd na východním zhľíaví.',
     start: '07:56',
     crossings: ['E'],
     tracks: [
@@ -49,7 +49,7 @@ export const STATIONS = [
   {
     id: 'uzlov',
     name: 'Uzlov',
-    description: 'Těžká – 5 koleji, dvě křižování osobních vlaků, rychlíky a expres, 2 přejezdy.',
+    description: 'Těžká – 5 kolejí, dvě křižování osobních vlaků, rychlíky a expres, 2 přejezdy.',
     start: '07:58',
     crossings: ['W', 'E'],
     tracks: [
@@ -70,6 +70,59 @@ export const STATIONS = [
       { no: 'Os 6104', kind: 'Os', side: 'E', time: '08:33', dwell: 2, stop: true, plan: '4' },
       { no: 'Nex 61502', kind: 'Nex', side: 'W', time: '08:39', dwell: 0, stop: false, plan: '1' },
       { no: 'R 653', kind: 'R', side: 'E', time: '08:43', dwell: 1, stop: true, plan: '1' }
+    ]
+  },
+  {
+    id: 'brodec',
+    name: 'Brodec',
+    description: 'Křižovací výhybna – 4 koleje bez přejezdu, hustý provoz, častá křižování osobních vlaků.',
+    start: '08:00',
+    crossings: [],
+    tracks: [
+      { row: -1, name: '4', platform: false },
+      { row: 0, name: '1', platform: true },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 7101', kind: 'Os', side: 'W', time: '08:04', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 7102', kind: 'Os', side: 'E', time: '08:06', dwell: 2, stop: true, plan: '3' },
+      { no: 'R 701', kind: 'R', side: 'W', time: '08:11', dwell: 1, stop: true, plan: '1' },
+      { no: 'Nex 70101', kind: 'Nex', side: 'E', time: '08:15', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 7103', kind: 'Os', side: 'E', time: '08:18', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 7104', kind: 'Os', side: 'W', time: '08:20', dwell: 2, stop: true, plan: '3' },
+      { no: 'Ex 571', kind: 'Ex', side: 'W', time: '08:23', dwell: 0, stop: false, plan: '1' },
+      { no: 'Sp 2011', kind: 'Sp', side: 'E', time: '08:27', dwell: 1, stop: true, plan: '1' },
+      { no: 'Os 7105', kind: 'Os', side: 'W', time: '08:30', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 7106', kind: 'Os', side: 'E', time: '08:32', dwell: 2, stop: true, plan: '3' },
+      { no: 'Nex 70102', kind: 'Nex', side: 'W', time: '08:37', dwell: 0, stop: false, plan: '1' },
+      { no: 'R 703', kind: 'R', side: 'E', time: '08:41', dwell: 1, stop: true, plan: '1' }
+    ]
+  },
+  {
+    id: 'kutna-hora',
+    name: 'Kutná Hora hl. n.',
+    description: 'Inspirováno Kutnou Horou – 4 koleje bez přejezdu; vlaky na Kutnou Horu město couvají úvratí zpět na západ.',
+    start: '08:00',
+    crossings: [],
+    tracks: [
+      { row: -1, name: '4', platform: false },
+      { row: 0, name: '1', platform: true },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 19271', kind: 'Os', side: 'W', time: '08:05', dwell: 3, stop: true, plan: '3', reverse: true },
+      { no: 'Os 5918', kind: 'Os', side: 'E', time: '08:08', dwell: 2, stop: true, plan: '1' },
+      { no: 'Os 5917', kind: 'Os', side: 'W', time: '08:12', dwell: 1, stop: true, plan: '2' },
+      { no: 'Nex 52301', kind: 'Nex', side: 'E', time: '08:16', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 19273', kind: 'Os', side: 'W', time: '08:20', dwell: 3, stop: true, plan: '3', reverse: true },
+      { no: 'R 761', kind: 'R', side: 'W', time: '08:24', dwell: 1, stop: true, plan: '1' },
+      { no: 'Os 5920', kind: 'Os', side: 'E', time: '08:26', dwell: 2, stop: true, plan: '2' },
+      { no: 'Ex 571', kind: 'Ex', side: 'W', time: '08:30', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 19275', kind: 'Os', side: 'W', time: '08:33', dwell: 3, stop: true, plan: '3', reverse: true },
+      { no: 'Os 5919', kind: 'Os', side: 'E', time: '08:37', dwell: 2, stop: true, plan: '2' },
+      { no: 'Nex 52302', kind: 'Nex', side: 'W', time: '08:41', dwell: 0, stop: false, plan: '1' }
     ]
   }
 ];
