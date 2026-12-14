@@ -109,7 +109,7 @@ export class DaylightLayer {
     return out.join('');
   }
 
-  // Auta mají dva body a společný kužel, motorka jeden bod a užší kužel.
+  // Auta mají dva světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel.
   vehicleLights(game, dark) {
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
@@ -122,10 +122,12 @@ export class DaylightLayer {
       }
 
       const large = v.type === 'truck' || v.type === 'bus';
+      const length = large ? 50 : 40;
       const offset = v.width / 2 - 1.5;
+      const halfWidth = v.width * 0.6;
 
-      return cone(x, y, angle, large ? 50 : 40, v.width * 1.3, dark * 0.9, false) +
-        dot(x - offset, y) + dot(x + offset, y);
+      return cone(x - offset, y, angle, length, halfWidth, dark * 0.75, true) +
+        cone(x + offset, y, angle, length, halfWidth, dark * 0.75, true);
     }).join('');
   }
 
