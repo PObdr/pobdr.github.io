@@ -34,8 +34,29 @@
   border: 0;
 }
 
+.menuButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 #endBtn {
   margin-left: 8px;
+}
+
+.tutorial {
+  flex: none;
+  margin: 4px 0;
+  padding: 6px 10px;
+  font-size: 0.9rem;
+  background: #14324a;
+  border-left: 4px solid #2f7fd1;
+  border-radius: 6px;
+}
+
+.tutorial.hidden {
+  display: none;
 }
 
 details {

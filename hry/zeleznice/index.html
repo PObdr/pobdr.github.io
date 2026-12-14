@@ -32,6 +32,7 @@
         <g id="dyn"></g>
         <g id="hits"></g>
       </svg>
+      <div id="tutorial" class="tutorial hidden"></div>
       <div id="notice" class="notice"></div>
     </section>
 
@@ -97,16 +98,19 @@
         <summary>Jak hrát</summary>
         <ul>
           <li>Vlaky přijíždějí po jednokolejné trati z obou stran a čekají před vjezdovým návěstidlem.</li>
-          <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno).</li>
+          <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno). Cestu lze postavit i předem.</li>
           <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví.</li>
           <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu.</li>
           <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu.</li>
           <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc.</li>
-          <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit.</li>
+          <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze nelze nic stavět.</li>
           <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
         </ul>
       </details>
-      <button id="startBtn" class="primary">Zahájit směnu</button>
+      <div class="menuButtons">
+        <button id="startBtn" class="primary">Zahájit směnu</button>
+        <button id="tutorialBtn">Tutoriál</button>
+      </div>
     </div>
   </div>
 

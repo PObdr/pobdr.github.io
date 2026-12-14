@@ -10,10 +10,17 @@ import { DaylightLayer } from './daylight.js';
 import { StationClock } from './clock.js';
 import { DAYPARTS, phaseOf } from './daytime.js';
 import { Achievements } from './achievements.js';
+import { Tutorial, TUTORIAL_STATION } from './tutorial.js';
 import { calmRoad } from './traffic.js';
 import { parseTime } from './time.js';
 
 const CHECK_EVERY_MS = 3000;
+
+// Ovládací prvky hry; při pauze jsou zablokované, jen rychlost hry zůstává ovladatelná.
+const CONTROL_SELECTOR = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
+  '[data-trackbtn],[data-depbtn],[data-crossbtn],[data-cancel]';
+const SPEED_SELECTOR = '[data-speed]';
+const PAUSE_NOTICE = 'Hra je pozastavena, ovládání je zablokované. Pokračujte tlačítkem rychlosti.';
 
 function byId(id) {
   return document.getElementById(id);
@@ -27,8 +34,10 @@ export class Controller {
     this.countdown = null;
     this.daylight = null;
     this.clock = null;
+    this.tutorial = null;
     this.game = null;
     this.session = null;
+    this.crossed = new Set();
     this.ui = { selectedSide: null, speed: 1 };
     this.lastTs = 0;
     this.lastCheck = 0;
@@ -42,6 +51,10 @@ export class Controller {
 
     byId('startBtn').addEventListener('click', () => {
       this.start(this.readOptions());
+    });
+
+    byId('tutorialBtn').addEventListener('click', () => {
+      this.start({ station: TUTORIAL_STATION, daypart: 'default', mode: 'shift', tutorial: true });
     });
 
     byId('againBtn').addEventListener('click', () => {
@@ -71,7 +84,7 @@ export class Controller {
   }
 
   start(options) {
-    const station = STATIONS.find((s) => s.id === options.stationId);
+    const station = options.station || STATIONS.find((s) => s.id === options.stationId);
     const built = buildSession(station, options);
     const endless = options.mode === 'endless' && built.generator;
 
@@ -82,14 +95,17 @@ export class Controller {
     calmRoad(this.game);
 
     this.session = {
-      stationId: options.stationId,
+      stationId: station.id,
       daypart: options.daypart,
       mode: options.mode,
-      key: options.stationId + ':' + options.daypart + ':' + options.mode,
+      tutorial: Boolean(options.tutorial),
+      key: station.id + ':' + options.daypart + ':' + options.mode,
       startSec: parseTime(built.station.start),
       ended: false
     };
 
+    this.tutorial = options.tutorial ? new Tutorial() : null;
+    this.crossed = new Set();
     this.ui.selectedSide = null;
     this.ui.speed = 1;
     this.phaseKey = '';
@@ -124,6 +140,7 @@ export class Controller {
       score: score,
       percent: trains.length ? score / (trains.length * 100) : 0,
       handled: g.records.length,
+      crossed: this.crossed.size,
       penalty: g.penaltyTotal ? g.penaltyTotal() : trains.reduce((sum, t) => sum + t.penalty, 0),
       maxDelay: g.records.reduce((m, r) => Math.max(m, r.delay), 0),
       roadWait: g.roadWait,
@@ -144,6 +161,11 @@ export class Controller {
     g.finished = true;
 
     this.view.showResults(g);
+
+    // Tutoriál se nezapočítává do úspěchů ani rekordů.
+    if (this.session.tutorial) {
+      return;
+    }
 
     const ctx = this.context(true);
     const fresh = this.achievements.evaluate(ctx);
@@ -171,9 +193,22 @@ export class Controller {
     body.insertAdjacentHTML('beforeend', extra);
   }
 
-  // V nekonečném provozu se úspěchy kontrolují průběžně.
+  // Vlak, jehož konec už minul přejezd, se počítá jako odbavený přes přejezd.
+  countCrossings() {
+    this.game.trains.forEach((t) => {
+      if (this.crossed.has(t.no) || !t.path || !t.route) {
+        return;
+      }
+
+      if (t.path.cross.some((c) => t.s - t.len > c.s + 16)) {
+        this.crossed.add(t.no);
+      }
+    });
+  }
+
+  // Úspěchy se kontrolují průběžně, aby se oznámení objevilo hned po splnění.
   checkLive(now) {
-    if (!this.game || this.session.ended || this.session.mode !== 'endless') {
+    if (!this.game || this.session.ended || this.session.tutorial) {
       return;
     }
 
@@ -181,6 +216,20 @@ export class Controller {
       this.lastCheck = now;
       this.achievements.evaluate(this.context(false));
     }
+  }
+
+  updateTutorial() {
+    const banner = byId('tutorial');
+
+    if (!this.tutorial || this.session.ended) {
+      banner.classList.add('hidden');
+      return;
+    }
+
+    const hint = this.tutorial.hint(this.game, this.ui);
+
+    banner.classList.remove('hidden');
+    banner.textContent = 'Krok ' + hint.step + '/' + hint.total + ': ' + hint.text;
   }
 
   /* ---------- Akce uživatele ---------- */
@@ -247,8 +296,22 @@ export class Controller {
     }
   }
 
+  // Při pauze nelze nic stavět ani zavírat, jen změnit rychlost hry.
+  blockedByPause(target) {
+    if (this.ui.speed !== 0 || this.session.ended || target.closest(SPEED_SELECTOR)) {
+      return false;
+    }
+
+    return Boolean(target.closest('#scheme') || target.closest(CONTROL_SELECTOR));
+  }
+
   onClick(event) {
     if (!this.game) {
+      return;
+    }
+
+    if (this.blockedByPause(event.target)) {
+      this.game.notice = PAUSE_NOTICE;
       return;
     }
 
@@ -262,9 +325,7 @@ export class Controller {
       }
     }
 
-    const selector = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
-      '[data-trackbtn],[data-depbtn],[data-crossbtn],[data-cancel],[data-speed]';
-    const el = event.target.closest(selector);
+    const el = event.target.closest(CONTROL_SELECTOR + ',' + SPEED_SELECTOR);
 
     if (!el) {
       return;
@@ -299,7 +360,15 @@ export class Controller {
     } else if ('data-cancel' in a) {
       this.game.cancelRoute(a['data-cancel']);
     } else if ('data-speed' in a) {
-      this.ui.speed = parseInt(a['data-speed'], 10);
+      this.setSpeed(parseInt(a['data-speed'], 10));
+    }
+  }
+
+  setSpeed(speed) {
+    this.ui.speed = speed;
+
+    if (speed !== 0 && this.game.notice === PAUSE_NOTICE) {
+      this.game.notice = '';
     }
   }
 
@@ -312,12 +381,14 @@ export class Controller {
 
     if (this.game) {
       this.advance(real);
+      this.countCrossings();
       this.view.renderScene(this.game);
       this.countdown.render(this.game);
       this.daylight.render(this.game);
       this.clock.render(this.game);
       this.view.updatePanel(this.game, this.ui);
       this.updatePhase();
+      this.updateTutorial();
       this.checkLive(ts);
     }
 

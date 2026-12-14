@@ -11,6 +11,12 @@ export const ACHIEVEMENTS = [
     test: (c) => c.completed
   },
   {
+    id: 'crossing',
+    name: 'Přes přejezd',
+    desc: 'Odbav první vlak přes přejezd.',
+    test: (c) => c.crossed >= 1
+  },
+  {
     id: 'lipova',
     name: 'Lipová zvládnuta',
     desc: 'Dokonči směnu v Lipové s alespoň 60 % bodů.',
