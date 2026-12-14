@@ -7,6 +7,11 @@ const WARNING_BLINK_MS = 800;
 // Odjezdové návěstidlo je 19 px za místem zastavení ve směru jízdy.
 const DEPARTURE_SIGNAL_OFFSET = 19;
 
+// Délka závory po spuštění a vzdálenost jejího sloupku od osy silnice.
+export const BARRIER_LENGTH = 40;
+const BARRIER_POST_X = 20;
+const BARRIER_POST_Y = 26;
+
 // Vjezdové návěstidlo: Volno, když je postavena cesta pro nejbližší vlak z dané strany
 // (příjezdí-li vlak bez cesty, svítí Stůj).
 export function entryGreen(game, side) {
@@ -71,4 +76,16 @@ export function warningMarker(id) {
   return '<polygon points="' + (x - 13) + ',' + (y + 11) + ' ' + (x + 13) + ',' + (y + 11) + ' ' + x + ',' + (y - 14) + '" ' +
     'fill="#f1c40f" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>' +
     '<text x="' + x + '" y="' + (y + 8) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#000">!</text>';
+}
+
+// Dvě závory přejezdu v pohledu shora: sloupek a rameno, které se spší než otočením prodlužuje
+// (p = 0 nahoruš, 1 spuštěno). Rameno směřuje přes silnici; face je strana, ze které přijíždějí auta.
+export function barriers(id, p) {
+  const x = GEO.cross[id];
+  const length = BARRIER_LENGTH * p;
+
+  return [
+    { x: x - BARRIER_POST_X, y: GEO.y0 - BARRIER_POST_Y, dir: 1, face: -1, length: length },
+    { x: x + BARRIER_POST_X, y: GEO.y0 + BARRIER_POST_Y, dir: -1, face: 1, length: length }
+  ];
 }

@@ -1,7 +1,8 @@
 import { GEO } from './config.js';
 import { posAt, rowY, stopX } from './geometry.js';
 import { darkness } from './daytime.js';
-import { entryGreen, departureGreen, crossingWarning, warningMarker, warningVisible } from './signals.js';
+import { brakeLightOffsets } from './vehicles.js';
+import { entryGreen, departureGreen, crossingWarning, warningMarker, warningVisible, barriers } from './signals.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -18,12 +19,20 @@ const DEFS =
 // Tma musí zakrýt i okraje mimo výřez schématu, kudy vlaky přijíždějí.
 const OVERLAY = '<rect x="-3000" y="-3000" width="7400" height="6400" fill="';
 
+const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
+
 function glow(x, y, r, id, opacity) {
   return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="url(#' + id + ')" opacity="' + opacity.toFixed(2) + '"/>';
 }
 
 function dot(x, y) {
   return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="#fff6c8"/>';
+}
+
+// Brzdové světlo: červený bod bez kuželu.
+function brakeDot(x, y) {
+  return glow(x, y, 5, 'glowRed', 0.9) +
+    '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.5" fill="#ff3b30"/>';
 }
 
 // Světelný kužel z bodu (x, y) ve směru angle (radiány); středový bod lze vynechat.
@@ -41,6 +50,16 @@ function lamp(x, y, green) {
 
   return glow(x, y, 14, green ? 'glowGreen' : 'glowRed', 1) +
     '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + color + '" stroke="#000"/>';
+}
+
+// Světlo na ramenu závory; svití jen ve své fázi blikání.
+function barrierLamp(x, y, lit) {
+  if (!lit) {
+    return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#400"/>';
+  }
+
+  return glow(x, y, 9, 'glowRed', 1) +
+    '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#ff3b30"/>';
 }
 
 // Vrstva denního světla: ztmavení celé plochy a světla návěstidel, přejezdů, vlaků a aut.
@@ -109,16 +128,23 @@ export class DaylightLayer {
     return out.join('');
   }
 
-  // Auta mají dva světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel.
+  // Auta mají dvě světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel.
+  // S vypnutým motorem nesvítí nic; brzdová světla jsou červené body vzadu.
   vehicleLights(game, dark) {
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
       const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
-      const y = v.y + dir * (v.len / 2);
+      const front = v.y + dir * (v.len / 2);
+      const rear = v.y - dir * (v.len / 2);
       const angle = dir * Math.PI / 2;
+      const brakes = brakeLightOffsets(v).map((dx) => brakeDot(x + dx * dir, rear)).join('');
+
+      if (v.engineOff) {
+        return '';
+      }
 
       if (v.type === 'motorcycle') {
-        return cone(x, y, angle, 30, 5, dark * 0.9, true);
+        return cone(x, front, angle, 30, 5, dark * 0.9, true) + brakes;
       }
 
       const large = v.type === 'truck' || v.type === 'bus';
@@ -126,8 +152,8 @@ export class DaylightLayer {
       const offset = v.width / 2 - 1.5;
       const halfWidth = v.width * 0.6;
 
-      return cone(x - offset, y, angle, length, halfWidth, dark * 0.75, true) +
-        cone(x + offset, y, angle, length, halfWidth, dark * 0.75, true);
+      return cone(x - offset, front, angle, length, halfWidth, dark * 0.75, true) +
+        cone(x + offset, front, angle, length, halfWidth, dark * 0.75, true) + brakes;
     }).join('');
   }
 
@@ -146,20 +172,33 @@ export class DaylightLayer {
     return out.join('');
   }
 
+  // Světla přejezdu: blikající lampy u silnice a střídavě blikající světla na ramenech závor,
+  // která svítí jen ze strany, odkud přijíždějí auta.
   crossingLights(game) {
     const out = [];
-    const blink = Math.floor(game.now * 2) % 2 === 0;
+    const flashPhase = Math.floor(game.now * 2) % 2 === 0;
 
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];
       const x = GEO.cross[id];
-      const active = c.state === 'warning' || c.state === 'closing' || c.state === 'closed';
-      const flash = active && blink;
+      const active = CROSSING_ACTIVE.includes(c.state);
+      const flash = active && flashPhase;
       const color = flash ? '#ff3b30' : '#400';
 
       [[x - 24, GEO.y0 - 40], [x + 24, GEO.y0 + 40]].forEach(([lx, ly]) => {
         out.push((flash ? glow(lx, ly, 14, 'glowRed', 1) : '') +
           '<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="' + color + '"/>');
+      });
+
+      barriers(id, c.p).forEach((b) => {
+        if (!active || b.length < 8) {
+          return;
+        }
+
+        const y = b.y + b.face * 4;
+
+        out.push(barrierLamp(b.x + b.dir * b.length, y, flashPhase));
+        out.push(barrierLamp(b.x + b.dir * b.length / 2, y, !flashPhase));
       });
 
       if (warningVisible() && crossingWarning(game, id)) {

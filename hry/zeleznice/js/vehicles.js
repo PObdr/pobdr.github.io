@@ -27,6 +27,8 @@ function pickType() {
   return TYPES[0];
 }
 
+// braking: vozidlo jede pomaleji než by chtělo; waited: jak dlouho stojí;
+// engineOff: motor je vypnutý a vozidlo čeká na otevření závor; startDelay: začátek startu po otevření.
 export function createVehicle(cx, lane, y) {
   const t = pickType();
 
@@ -38,7 +40,11 @@ export function createVehicle(cx, lane, y) {
     len: t.len,
     width: t.width,
     speed: t.speed * (0.9 + Math.random() * 0.2),
-    color: pick(t.colors)
+    color: pick(t.colors),
+    braking: false,
+    waited: 0,
+    engineOff: false,
+    startDelay: 0
   };
 }
 
@@ -84,8 +90,23 @@ function body(v) {
   }
 }
 
+// Brzdová světla vzadu: dvě u všech vozidel, jedno u motorky; s vypnutým motorem nesvítí.
+export function brakeLightOffsets(v) {
+  if (!v.braking || v.engineOff) {
+    return [];
+  }
+
+  return v.type === 'motorcycle' ? [0] : [-(v.width / 2 - 1.5), v.width / 2 - 1.5];
+}
+
+function brakeLights(v) {
+  return brakeLightOffsets(v).map((dx) => {
+    return '<circle cx="' + dx + '" cy="' + (-v.len / 2 + 1) + '" r="1.4" fill="#ff3b30"/>';
+  }).join('');
+}
+
 export function drawVehicle(v, x) {
   const turn = v.lane === 'A' ? 0 : 180;
 
-  return '<g transform="translate(' + x + ' ' + v.y + ') rotate(' + turn + ')">' + body(v) + '</g>';
+  return '<g transform="translate(' + x + ' ' + v.y + ') rotate(' + turn + ')">' + body(v) + brakeLights(v) + '</g>';
 }

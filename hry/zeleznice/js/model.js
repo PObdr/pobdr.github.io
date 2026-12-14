@@ -13,6 +13,9 @@ const WARNING_TIME = 6;
 // Cestu lze postavit předem pro vlak, který se objeví nejpozději za tuto dobu (herní sekundy).
 const EARLY_WINDOW = 20 * 60;
 
+// Po této době čekání u uzavřeného přejezdu řidič vypne motor (herní sekundy).
+const ENGINE_OFF_AFTER = 40;
+
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
 export class Game {
   constructor(station) {
@@ -515,11 +518,35 @@ export class Game {
     });
   }
 
+  // Vozidlo s vypnutým motorem nastartuje až po otevření závor, s malým zpožděním.
+  stepStoppedEngine(v, crossing, dt) {
+    if (crossing.state === 'open') {
+      v.startDelay -= dt;
+
+      if (v.startDelay <= 0) {
+        v.engineOff = false;
+        v.waited = 0;
+      }
+    }
+  }
+
   stepVehicles(dt) {
     this.vehicles.forEach((v) => {
       const crossing = this.crossings[v.cx];
       const dir = v.lane === 'A' ? 1 : -1;
       const half = v.len / 2;
+      const onRoad = v.y > -10 && v.y < 430;
+
+      if (v.engineOff) {
+        this.stepStoppedEngine(v, crossing, dt);
+
+        if (onRoad) {
+          this.roadWait += dt;
+        }
+
+        return;
+      }
+
       const stopFront = GEO.y0 - dir * STOP_DISTANCE;
       let ny = v.y + dir * v.speed * dt;
 
@@ -549,12 +576,22 @@ export class Game {
         ny = v.y;
       }
 
-      const waiting = Math.abs(ny - v.y) < 0.01;
+      const moved = Math.abs(ny - v.y);
+      const waiting = moved < 0.01;
 
+      // Brzdová světla svítí, když vozidlo jede pomaleji, než by chtělo.
+      v.braking = moved < v.speed * dt * 0.9;
+      v.waited = waiting ? v.waited + dt : 0;
       v.y = ny;
 
-      if (waiting && v.y > -10 && v.y < 430) {
+      if (waiting && onRoad) {
         this.roadWait += dt;
+      }
+
+      if (v.waited > ENGINE_OFF_AFTER && crossing.state !== 'open') {
+        v.engineOff = true;
+        v.braking = false;
+        v.startDelay = 1.5 + Math.random() * 3;
       }
     });
 
