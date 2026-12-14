@@ -1,29 +1,44 @@
 import { GEO } from './config.js';
 import { posAt, rowY, stopX } from './geometry.js';
-import { darkness, hourOf, phaseOf } from './daytime.js';
+import { darkness } from './daytime.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const DEFS =
   '<defs>' +
-  '<radialGradient id="glowWhite"><stop offset="0" stop-color="#fff6c8" stop-opacity="0.9"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/></radialGradient>' +
   '<radialGradient id="glowRed"><stop offset="0" stop-color="#ff3b30" stop-opacity="0.9"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>' +
   '<radialGradient id="glowGreen"><stop offset="0" stop-color="#2ecc71" stop-opacity="0.9"/><stop offset="1" stop-color="#2ecc71" stop-opacity="0"/></radialGradient>' +
   '<radialGradient id="glowWarm"><stop offset="0" stop-color="#ffd9a0" stop-opacity="0.8"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>' +
+  '<linearGradient id="coneWhite" x1="0" y1="0" x2="1" y2="0">' +
+  '<stop offset="0" stop-color="#fff6c8" stop-opacity="0.85"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/>' +
+  '</linearGradient>' +
   '</defs>';
+
+// Tma musí zakrýt i okraje mimo výřez schématu, kudy vlaky přijíždějí.
+const OVERLAY = '<rect x="-3000" y="-3000" width="7400" height="6400" fill="';
 
 function glow(x, y, r, id, opacity) {
   return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="url(#' + id + ')" opacity="' + opacity.toFixed(2) + '"/>';
 }
 
-function lamp(x, y, color, lit) {
+// Světelný kužel z bodu (x, y) ve směru angle (radiány).
+function cone(x, y, angle, length, halfWidth, opacity) {
+  const deg = angle * 180 / Math.PI;
+  const shape = 'M0 0 L' + length + ' ' + (-halfWidth) + ' Q' + (length + 8) + ' 0 ' + length + ' ' + halfWidth + ' Z';
+
+  return '<path d="' + shape + '" fill="url(#coneWhite)" opacity="' + opacity.toFixed(2) + '" ' +
+    'transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + deg.toFixed(1) + ')"/>' +
+    '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#fff6c8"/>';
+}
+
+function lamp(x, y, color) {
   const id = color === '#2ecc71' ? 'glowGreen' : 'glowRed';
 
-  return (lit ? glow(x, y, 16, id, 1) : '') +
+  return glow(x, y, 14, id, 1) +
     '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + color + '" stroke="#000"/>';
 }
 
-// Vrstva denního světla: ztmavení scény, světla návěstidel, přejezdů, vlaků a slunce či měsíc.
+// Vrstva denního světla: ztmavení celé plochy a světla návěstidel, přejezdů, vlaků a aut.
 export class DaylightLayer {
   constructor(svg, before) {
     this.group = document.createElementNS(SVG_NS, 'g');
@@ -39,7 +54,7 @@ export class DaylightLayer {
     if (dark > 0.02) {
       const color = dark > 0.5 ? '#05091f' : '#1a1030';
 
-      parts.push('<rect x="-40" y="0" width="1240" height="420" fill="' + color + '" opacity="' + (dark * 0.62).toFixed(3) + '"/>');
+      parts.push(OVERLAY + color + '" opacity="' + (dark * 0.62).toFixed(3) + '"/>');
       parts.push(this.platformLights(game, dark));
       parts.push(this.trainLights(game, dark));
       parts.push(this.vehicleLights(game, dark));
@@ -47,7 +62,6 @@ export class DaylightLayer {
       parts.push(this.crossingLights(game));
     }
 
-    parts.push(this.icon(game.now));
     this.group.innerHTML = parts.join('');
   }
 
@@ -71,6 +85,7 @@ export class DaylightLayer {
     return out.join('');
   }
 
+  // Čelní světla vlaku jako kužel ve směru jízdy, zadní světlo jako červený bod.
   trainLights(game, dark) {
     const out = [];
 
@@ -82,19 +97,20 @@ export class DaylightLayer {
       const head = posAt(t.path, t.s);
       const tail = posAt(t.path, t.s - t.len);
 
-      out.push(glow(head.x + Math.cos(head.a) * 16, head.y + Math.sin(head.a) * 16, 30, 'glowWhite', dark * 0.9));
-      out.push(glow(tail.x, tail.y, 9, 'glowRed', dark));
+      out.push(cone(head.x + Math.cos(head.a) * 2, head.y + Math.sin(head.a) * 2, head.a, 70, 20, dark * 0.9));
+      out.push(glow(tail.x, tail.y, 8, 'glowRed', dark));
     });
 
     return out.join('');
   }
 
+  // Světla aut: kužel ve směru jízdy (vozidla jedou po svislé silnici).
   vehicleLights(game, dark) {
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
       const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
 
-      return glow(x, v.y + dir * (v.len / 2 + 8), 14, 'glowWhite', dark * 0.8);
+      return cone(x, v.y + dir * (v.len / 2), dir * Math.PI / 2, 40, 12, dark * 0.9);
     }).join('');
   }
 
@@ -104,7 +120,7 @@ export class DaylightLayer {
     ['W', 'E'].forEach((side) => {
       const green = game.trains.some((t) => t.side === side && t.state === 'approach' && t.route);
 
-      out.push(lamp(GEO.sig[side], GEO.y0 - 30, green ? '#2ecc71' : '#e74c3c', true));
+      out.push(lamp(GEO.sig[side], GEO.y0 - 30, green ? '#2ecc71' : '#e74c3c'));
     });
 
     game.st.tracks.forEach((tr) => {
@@ -112,8 +128,8 @@ export class DaylightLayer {
         return t.route && t.route.mode === 'depart' && t.row === tr.row && t.side === side && t.state !== 'done';
       });
 
-      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departing('W') ? '#2ecc71' : '#e74c3c', true));
-      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departing('E') ? '#2ecc71' : '#e74c3c', true));
+      out.push(lamp(stopX('W', tr.row) + 19, rowY(tr.row) - 16, departing('W') ? '#2ecc71' : '#e74c3c'));
+      out.push(lamp(stopX('E', tr.row) - 19, rowY(tr.row) - 16, departing('E') ? '#2ecc71' : '#e74c3c'));
     });
 
     return out.join('');
@@ -130,22 +146,11 @@ export class DaylightLayer {
       const color = flash ? '#ff3b30' : '#400';
 
       [[x - 24, GEO.y0 - 40], [x + 24, GEO.y0 + 40]].forEach(([lx, ly]) => {
-        out.push((flash ? glow(lx, ly, 16, 'glowRed', 1) : '') +
+        out.push((flash ? glow(lx, ly, 14, 'glowRed', 1) : '') +
           '<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="' + color + '"/>');
       });
     });
 
     return out.join('');
-  }
-
-  // Slunce přes den, měsíc v noci; polohu určuje hodina dne.
-  icon(sec) {
-    const h = hourOf(sec);
-    const day = h >= 6 && h < 19;
-    const p = day ? (h - 6) / 13 : (((h - 19) % 24) + 24) % 24 / 11;
-    const x = 120 + p * 960;
-    const y = 42 - Math.sin(p * Math.PI) * 30;
-
-    return '<text x="' + x.toFixed(0) + '" y="' + y.toFixed(0) + '" font-size="24" text-anchor="middle">' + phaseOf(sec).icon + '</text>';
   }
 }

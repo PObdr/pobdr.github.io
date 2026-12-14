@@ -10,6 +10,7 @@ import { DaylightLayer } from './daylight.js';
 import { StationClock } from './clock.js';
 import { DAYPARTS, phaseOf } from './daytime.js';
 import { Achievements } from './achievements.js';
+import { calmRoad } from './traffic.js';
 import { parseTime } from './time.js';
 
 const CHECK_EVERY_MS = 3000;
@@ -77,6 +78,8 @@ export class Controller {
     this.game = endless
       ? new EndlessGame(built.station, built.generator, built.until)
       : new Game(built.station);
+
+    calmRoad(this.game);
 
     this.session = {
       stationId: options.stationId,
@@ -322,12 +325,11 @@ export class Controller {
   }
 
   updatePhase() {
-    const phase = phaseOf(this.game.now);
-    const key = phase.icon + phase.label;
+    const label = phaseOf(this.game.now).label;
 
-    if (key !== this.phaseKey) {
-      this.phaseKey = key;
-      byId('phase').textContent = phase.icon + ' ' + phase.label;
+    if (label !== this.phaseKey) {
+      this.phaseKey = label;
+      byId('phase').textContent = label;
     }
   }
 

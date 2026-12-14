@@ -24,6 +24,12 @@ const FREIGHT = [
   0.7, 0.7, 0.7, 0.6, 0.5, 0.5, 0.6, 0.8, 0.9, 1.0, 1.1, 1.2
 ];
 
+// Pravděpodobnost, že se na přejezdu objeví vozidlo (1 = přes den, 0 = nikdo).
+const ROAD = [
+  0.1, 0.05, 0.05, 0.05, 0.15, 0.4, 0.8, 1, 0.9, 0.7, 0.6, 0.6,
+  0.7, 0.7, 0.8, 0.9, 1, 1, 0.8, 0.6, 0.45, 0.3, 0.2, 0.15
+];
+
 function smooth(x) {
   const t = Math.min(1, Math.max(0, x));
 
@@ -57,14 +63,14 @@ export function phaseOf(sec) {
   const d = darkness(sec);
 
   if (d < 0.1) {
-    return { icon: '☀️', label: 'Den' };
+    return { label: 'Den' };
   }
 
   if (d > 0.9) {
-    return { icon: '🌙', label: 'Noc' };
+    return { label: 'Noc' };
   }
 
-  return hourOf(sec) < 12 ? { icon: '🌅', label: 'Úsvit' } : { icon: '🌇', label: 'Soumrak' };
+  return { label: hourOf(sec) < 12 ? 'Úsvit' : 'Soumrak' };
 }
 
 export function passengerFactor(sec) {
@@ -73,4 +79,8 @@ export function passengerFactor(sec) {
 
 export function freightFactor(sec) {
   return curve(FREIGHT, sec);
+}
+
+export function roadFactor(sec) {
+  return curve(ROAD, sec);
 }
