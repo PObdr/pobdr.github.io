@@ -45,6 +45,17 @@
   margin-left: 8px;
 }
 
+/* Požadovaná kolej vlaku, který čeká na cestu */
+.btnrow button.planned {
+  border-color: #4aa3ff;
+  box-shadow: 0 0 0 2px #4aa3ff inset;
+}
+
+/* Sloupec Směr v jízdním řádu (např. Z-S) potřebuje víc místa */
+.pragotron th:nth-child(2) {
+  width: 56px;
+}
+
 .tutorial {
   flex: none;
   margin: 4px 0;

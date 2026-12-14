@@ -13,6 +13,7 @@ import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { carMarkup } from './rolling-stock.js';
 import { TimetableBoard } from './board.js';
+import { directionText } from './timetable.js';
 import { trackLabel } from './labels.js';
 import {
   CROSSING_ACTIVE,
@@ -221,6 +222,7 @@ export class View {
     const out = [];
 
     this.drawLockedTracks(game, out);
+    this.drawPlannedTracks(game, out);
     this.drawRoutes(game, out);
     this.drawSignals(game, out);
     this.drawTrains(game, out);
@@ -233,6 +235,21 @@ export class View {
       if (game.owner['T' + t.row]) {
         out.push('<line x1="' + trackStart(t.row) + '" y1="' + rowY(t.row) + '" x2="' + trackEnd(t.row) + '" y2="' + rowY(t.row) + '" stroke="#f1c40f" stroke-width="6" opacity="0.45"/>');
       }
+    });
+  }
+
+  // Požadovaná kolej vlaku, který čeká před návěstidlem na cestu, je označená modrou čárkovanou čárou.
+  drawPlannedTracks(game, out) {
+    entrySides(game).forEach((side) => {
+      const train = game.findEntering(side);
+
+      if (!train || train.state !== 'approach') {
+        return;
+      }
+
+      const y = rowY(train.planRow);
+
+      out.push('<line x1="' + trackStart(train.planRow) + '" y1="' + y + '" x2="' + trackEnd(train.planRow) + '" y2="' + y + '" stroke="#4aa3ff" stroke-width="8" stroke-dasharray="10 8" opacity="0.6"/>');
     });
   }
 
@@ -260,6 +277,7 @@ export class View {
   }
 
   // Každé vozidlo vlaku se vykreslí podle druhu vlaku a pozice (lokomotiva, vozy, vagony).
+  // Popisek ukazuje číslo vlaku, cílovou stranu a u vlaků před zastavením i požadovanou kolej.
   drawTrains(game, out) {
     game.trains.forEach((t) => {
       if (t.state === 'waiting' || t.state === 'done') {
@@ -277,8 +295,10 @@ export class View {
       }
 
       const head = posAt(t.path, t.s);
+      const arriving = t.state === 'approach' || t.state === 'entering';
+      const text = t.no + ' → ' + sideName(t.to) + (arriving ? ' · kolej ' + t.planName : '');
 
-      out.push('<text x="' + head.x + '" y="' + (head.y - 12) + '" fill="#fff" font-size="11" text-anchor="middle">' + t.no + '</text>');
+      out.push('<text x="' + head.x + '" y="' + (head.y - 12) + '" fill="#fff" font-size="11" text-anchor="middle">' + text + '</text>');
     });
   }
 
@@ -319,19 +339,26 @@ export class View {
     this.updateLog(game);
   }
 
-  // Tlačítka vjezdu ukazují nejbližší vlak, i když se zatím neobjevil (cestu lze postavit předem).
+  // Tlačítka vjezdu ukazují nejbližší vlak se směrem a požadovanou kolejí, i když se zatím neobjevil
+  // (cestu lze postavit předem). Požadovaná kolej je po výběru strany zvýrazněná.
   updateButtons(game, ui) {
+    const target = ui.selectedSide ? game.findEntering(ui.selectedSide) : null;
+
     document.querySelectorAll('[data-sidebtn]').forEach((b) => {
       const side = b.getAttribute('data-sidebtn');
       const train = game.findEntering(side);
-      const early = train && train.state === 'waiting' ? ' (předem, ' + fmtTime(train.arrT, false) + ')' : '';
+      const early = train && train.state === 'waiting' ? ', předem ' + fmtTime(train.arrT, false) : '';
+      const info = train ? ' – ' + train.no + ' (' + directionText(train) + ', kolej ' + train.planName + early + ')' : '';
 
       b.classList.toggle('active', ui.selectedSide === side);
-      b.textContent = ENTRY_LABELS[side] + (train ? ' – ' + train.no + early : '');
+      b.textContent = ENTRY_LABELS[side] + info;
     });
 
     document.querySelectorAll('[data-trackbtn]').forEach((b) => {
+      const row = parseInt(b.getAttribute('data-trackbtn'), 10);
+
       b.disabled = !ui.selectedSide;
+      b.classList.toggle('planned', Boolean(target) && target.planRow === row);
     });
 
     document.querySelectorAll('[data-depbtn]').forEach((b) => {
