@@ -1,10 +1,11 @@
 // Druhy silničních vozidel: délka a šířka v jednotkách schématu, rychlost v px za herní sekundu.
 const TYPES = [
-  { type: 'car', weight: 58, len: 14, width: 8, speed: 5, colors: ['#e74c3c', '#3498db', '#f4d03f', '#ecf0f1', '#2c3e50', '#58d68d', '#e67e22'] },
+  { type: 'car', weight: 52, len: 14, width: 8, speed: 5, colors: ['#e74c3c', '#3498db', '#f4d03f', '#ecf0f1', '#2c3e50', '#58d68d', '#e67e22'] },
   { type: 'van', weight: 10, len: 20, width: 9, speed: 4.4, colors: ['#ecf0f1', '#3498db', '#e67e22', '#95a5a6'] },
   { type: 'truck', weight: 14, len: 34, width: 10, speed: 3.6, colors: ['#c0392b', '#2c3e50', '#16a085', '#7f8c8d'] },
   { type: 'bus', weight: 10, len: 38, width: 10, speed: 4.2, colors: ['#f1c40f', '#e74c3c', '#ecf0f1', '#2980b9'] },
-  { type: 'tractor', weight: 8, len: 20, width: 11, speed: 2.2, colors: ['#27ae60', '#e67e22', '#c0392b'] }
+  { type: 'tractor', weight: 8, len: 20, width: 11, speed: 2.2, colors: ['#27ae60', '#e67e22', '#c0392b'] },
+  { type: 'motorcycle', weight: 9, len: 10, width: 4, speed: 6, colors: ['#e74c3c', '#2c3e50', '#f4d03f', '#7f8c8d'] }
 ];
 
 function pick(list) {
@@ -45,7 +46,7 @@ function rect(x, y, w, h, fill, rx) {
   return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx || 0) + '" fill="' + fill + '"/>';
 }
 
-// Vozidlo kreslené v místních souřadnic (čelo dole); jedoucí nahoru se otočí o 180°.
+// Vozidlo kreslené v místních souřadnicích (čelo dole); jedoucí nahoru se otročí o 180°.
 function body(v) {
   const w = v.width;
   const l = v.len;
@@ -71,6 +72,10 @@ function body(v) {
     case 'van':
       return rect(-w / 2, -l / 2, w, l, v.color, 2) +
         rect(-w / 2 + 1, l / 2 - 6, w - 2, 3, glass, 0);
+
+    case 'motorcycle':
+      return rect(-w / 2, -l / 2, w, l, v.color, 2) +
+        '<circle cx="0" cy="0" r="2.2" fill="#222"/>';
 
     default:
       return rect(-w / 2, -l / 2, w, l, v.color, 3) +

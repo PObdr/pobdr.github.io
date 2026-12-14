@@ -21,14 +21,18 @@ function glow(x, y, r, id, opacity) {
   return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="url(#' + id + ')" opacity="' + opacity.toFixed(2) + '"/>';
 }
 
-// Světelný kužel z bodu (x, y) ve směru angle (radiány).
-function cone(x, y, angle, length, halfWidth, opacity) {
+function dot(x, y) {
+  return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="#fff6c8"/>';
+}
+
+// Světelný kužel z bodu (x, y) ve směru angle (radiány); středový bod lze vynechat.
+function cone(x, y, angle, length, halfWidth, opacity, withDot) {
   const deg = angle * 180 / Math.PI;
   const shape = 'M0 0 L' + length + ' ' + (-halfWidth) + ' Q' + (length + 8) + ' 0 ' + length + ' ' + halfWidth + ' Z';
 
   return '<path d="' + shape + '" fill="url(#coneWhite)" opacity="' + opacity.toFixed(2) + '" ' +
     'transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + deg.toFixed(1) + ')"/>' +
-    '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#fff6c8"/>';
+    (withDot ? dot(x, y) : '');
 }
 
 function lamp(x, y, color) {
@@ -97,20 +101,30 @@ export class DaylightLayer {
       const head = posAt(t.path, t.s);
       const tail = posAt(t.path, t.s - t.len);
 
-      out.push(cone(head.x + Math.cos(head.a) * 2, head.y + Math.sin(head.a) * 2, head.a, 70, 20, dark * 0.9));
+      out.push(cone(head.x + Math.cos(head.a) * 2, head.y + Math.sin(head.a) * 2, head.a, 70, 20, dark * 0.9, true));
       out.push(glow(tail.x, tail.y, 8, 'glowRed', dark));
     });
 
     return out.join('');
   }
 
-  // Světla aut: kužel ve směru jízdy (vozidla jedou po svislé silnici).
+  // Auta mají dva body a společný kužel, motorka jeden bod a užší kužel.
   vehicleLights(game, dark) {
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
       const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
+      const y = v.y + dir * (v.len / 2);
+      const angle = dir * Math.PI / 2;
 
-      return cone(x, v.y + dir * (v.len / 2), dir * Math.PI / 2, 40, 12, dark * 0.9);
+      if (v.type === 'motorcycle') {
+        return cone(x, y, angle, 30, 5, dark * 0.9, true);
+      }
+
+      const large = v.type === 'truck' || v.type === 'bus';
+      const offset = v.width / 2 - 1.5;
+
+      return cone(x, y, angle, large ? 50 : 40, v.width * 1.3, dark * 0.9, false) +
+        dot(x - offset, y) + dot(x + offset, y);
     }).join('');
   }
 
