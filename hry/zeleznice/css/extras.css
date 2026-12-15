@@ -45,6 +45,11 @@
   margin-left: 8px;
 }
 
+/* Tlačítko počasí se zobrazí jen při jiném než jasném počasí */
+#weatherBtn.hidden {
+  display: none;
+}
+
 /* Požadovaná kolej vlaku, který čeká na cestu */
 .btnrow button.planned {
   border-color: #4aa3ff;
