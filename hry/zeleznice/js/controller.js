@@ -7,6 +7,7 @@ import { buildSession } from './schedule.js';
 import { View } from './view.js';
 import { CountdownLayer } from './countdown.js';
 import { DaylightLayer } from './daylight.js';
+import { WeatherLayer, WEATHERS, pickWeather, weatherLabel } from './weather.js';
 import { StationClock } from './clock.js';
 import { DAYPARTS, phaseOf } from './daytime.js';
 import { Achievements } from './achievements.js';
@@ -33,12 +34,13 @@ export class Controller {
     this.achievements = new Achievements();
     this.countdown = null;
     this.daylight = null;
+    this.weatherLayer = null;
     this.clock = null;
     this.tutorial = null;
     this.game = null;
     this.session = null;
     this.crossed = new Set();
-    this.ui = { selectedSide: null, speed: 1 };
+    this.ui = { selectedSide: null, speed: 1, weatherOn: true };
     this.lastTs = 0;
     this.lastCheck = 0;
     this.phaseKey = '';
@@ -47,6 +49,7 @@ export class Controller {
   init() {
     this.view.renderMenu(STATIONS);
     this.fillDayparts();
+    this.fillWeather();
     this.achievements.renderList(byId('achList'), byId('achCount'));
 
     byId('startBtn').addEventListener('click', () => {
@@ -54,7 +57,7 @@ export class Controller {
     });
 
     byId('tutorialBtn').addEventListener('click', () => {
-      this.start({ station: TUTORIAL_STATION, daypart: 'default', mode: 'shift', tutorial: true });
+      this.start({ station: TUTORIAL_STATION, daypart: 'default', mode: 'shift', weather: 'clear', tutorial: true });
     });
 
     byId('againBtn').addEventListener('click', () => {
@@ -64,6 +67,10 @@ export class Controller {
     });
 
     byId('endBtn').addEventListener('click', () => this.finish());
+
+    byId('weatherBtn').addEventListener('click', () => {
+      this.ui.weatherOn = !this.ui.weatherOn;
+    });
 
     document.addEventListener('click', (event) => this.onClick(event));
     requestAnimationFrame((ts) => this.frame(ts));
@@ -75,10 +82,18 @@ export class Controller {
     }).join('');
   }
 
+  fillWeather() {
+    const options = WEATHERS.map((w) => '<option value="' + w.id + '">' + w.label + '</option>');
+
+    options.push('<option value="random">Náhodné</option>');
+    byId('weather').innerHTML = options.join('');
+  }
+
   readOptions() {
     return {
       stationId: this.view.selectedStationId(),
       daypart: byId('daypart').value,
+      weather: byId('weather').value,
       mode: document.querySelector('input[name="mode"]:checked').value
     };
   }
@@ -98,6 +113,7 @@ export class Controller {
       stationId: station.id,
       daypart: options.daypart,
       mode: options.mode,
+      weather: pickWeather(options.weather),
       tutorial: Boolean(options.tutorial),
       key: station.id + ':' + options.daypart + ':' + options.mode,
       startSec: parseTime(built.station.start),
@@ -108,6 +124,7 @@ export class Controller {
     this.crossed = new Set();
     this.ui.selectedSide = null;
     this.ui.speed = 1;
+    this.ui.weatherOn = true;
     this.phaseKey = '';
     this.view.showMenu(false);
     this.view.buildScene(this.game);
@@ -116,6 +133,7 @@ export class Controller {
     if (!this.countdown) {
       this.countdown = new CountdownLayer(byId('scheme'));
       this.daylight = new DaylightLayer(byId('scheme'), byId('info'));
+      this.weatherLayer = new WeatherLayer(byId('scheme'), byId('daylight'));
     }
 
     if (!this.clock) {
@@ -245,7 +263,7 @@ export class Controller {
 
   chooseTrack(row) {
     if (!this.ui.selectedSide) {
-      this.game.notice = 'Nejdřív vyberte vjezdové návěstidlo (Z nebo V).';
+      this.game.notice = 'Nejdřív vyberte vjezdové návěstidlo (Z, V nebo S).';
       return;
     }
 
@@ -388,10 +406,12 @@ export class Controller {
       this.countCrossings();
       this.view.renderScene(this.game);
       this.countdown.render(this.game);
+      this.weatherLayer.render(this.game, this.activeWeather());
       this.daylight.render(this.game);
       this.clock.render(this.game);
       this.view.updatePanel(this.game, this.ui);
       this.updatePhase();
+      this.updateWeatherButton();
       this.updateTutorial();
       this.checkLive(ts);
     }
@@ -399,8 +419,25 @@ export class Controller {
     requestAnimationFrame((next) => this.frame(next));
   }
 
+  // Počasí, které se právě zobrazuje: vybrané počasí, pokud ho hráč nevypnul.
+  activeWeather() {
+    return this.ui.weatherOn ? this.session.weather : 'clear';
+  }
+
+  // Tlačítko počasí je vidět jen tehdy, když je vybrané jiné než jasné počasí.
+  updateWeatherButton() {
+    const button = byId('weatherBtn');
+    const name = weatherLabel(this.session.weather);
+
+    button.classList.toggle('hidden', !name);
+    button.classList.toggle('active', this.ui.weatherOn);
+    button.textContent = name ? name + ': ' + (this.ui.weatherOn ? 'zap' : 'vyp') : '';
+  }
+
+  // Záhlaví ukazuje denní dobu a při zapnutém počasí i počasí.
   updatePhase() {
-    const label = phaseOf(this.game.now).label;
+    const weather = weatherLabel(this.activeWeather());
+    const label = phaseOf(this.game.now).label + (weather ? ' · ' + weather : '');
 
     if (label !== this.phaseKey) {
       this.phaseKey = label;

@@ -21,6 +21,7 @@
       <button data-speed="1">1×</button>
       <button data-speed="2">2×</button>
       <button data-speed="4">4×</button>
+      <button id="weatherBtn" class="hidden"></button>
       <button id="endBtn">⏹ Ukončit</button>
     </div>
   </header>
@@ -83,6 +84,7 @@
 
       <div class="options">
         <label>Denní doba <select id="daypart"></select></label>
+        <label>Počasí <select id="weather"></select></label>
         <fieldset class="modes">
           <label><input type="radio" name="mode" value="shift" checked> Směna (40 min)</label>
           <label><input type="radio" name="mode" value="endless"> Nekonečný provoz</label>
@@ -103,7 +105,7 @@
           <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví.</li>
           <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu. Vlak, který odjíždí opačným koncem koleje, couvá.</li>
           <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu.</li>
-          <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc.</li>
+          <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc. Počasí (déšť, sníh, mlha) je jen vizuální a dá se ve hře vypnout tlačítkem v záhlaví.</li>
           <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze nelze nic stavět.</li>
           <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
         </ul>
