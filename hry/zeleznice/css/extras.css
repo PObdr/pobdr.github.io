@@ -50,6 +50,85 @@
   display: none;
 }
 
+/* Počasí: pohyb zajistí animace, vrstva se nepřekresluje každý snímek */
+@keyframes rainFall {
+  from {
+    transform: translate(0, 0);
+  }
+
+  to {
+    transform: translate(-128px, 460px);
+  }
+}
+
+@keyframes snowFall {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(460px);
+  }
+}
+
+@keyframes snowSway {
+  from {
+    transform: translateX(-14px);
+  }
+
+  to {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes fogDriftA {
+  from {
+    transform: translateX(-110px);
+  }
+
+  to {
+    transform: translateX(110px);
+  }
+}
+
+@keyframes fogDriftB {
+  from {
+    transform: translateX(140px);
+  }
+
+  to {
+    transform: translateX(-140px);
+  }
+}
+
+#weatherLayer .rain {
+  animation: rainFall 0.9s linear infinite;
+}
+
+#weatherLayer .snow {
+  animation: snowFall 12s linear infinite;
+}
+
+#weatherLayer .sway {
+  animation: snowSway 3.5s ease-in-out infinite alternate;
+}
+
+#weatherLayer .drift-a {
+  animation: fogDriftA 45s ease-in-out infinite alternate;
+}
+
+#weatherLayer .drift-b {
+  animation: fogDriftB 70s ease-in-out infinite alternate;
+}
+
+#weatherLayer.paused .rain,
+#weatherLayer.paused .snow,
+#weatherLayer.paused .sway,
+#weatherLayer.paused .drift-a,
+#weatherLayer.paused .drift-b {
+  animation-play-state: paused;
+}
+
 /* Požadovaná kolej vlaku, který čeká na cestu */
 .btnrow button.planned {
   border-color: #4aa3ff;
