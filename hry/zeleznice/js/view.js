@@ -48,6 +48,57 @@ function svgLine(x1, y1, x2, y2) {
   return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#9aa0a6" stroke-width="4" stroke-linecap="round"/>';
 }
 
+// Zamčený úsek: žlutý podklad pod kolejí.
+function lockSegment(x1, y1, x2, y2) {
+  return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#f1c40f" stroke-width="6" stroke-linecap="round" opacity="0.45"/>';
+}
+
+// Trať před vjezdovým návěstidlem (zámek Line): od okraje mapy k návěstidlu.
+function approachLock(side) {
+  if (side === 'N') {
+    const base = entrySignal('N').base;
+
+    return lockSegment(GEO.northEdge.x, GEO.northEdge.y, base.x, base.y);
+  }
+
+  const edge = side === 'W' ? GEO.railMin : GEO.railMax;
+
+  return lockSegment(edge, GEO.y0, GEO.sig[side], GEO.y0);
+}
+
+// Zhlaví stanice (zámek Th): trať od návěstidla ke kolejím a odbočky k jednotlivým kolejím.
+function headLock(game, side) {
+  if (side === 'N') {
+    const base = entrySignal('N').base;
+
+    return lockSegment(base.x, base.y, trackStart(GEO.northRow), rowY(GEO.northRow));
+  }
+
+  const mainEnd = side === 'W' ? trackStart(0) : trackEnd(0);
+  const parts = [lockSegment(GEO.sig[side], GEO.y0, mainEnd, GEO.y0)];
+
+  game.st.tracks.forEach((t) => {
+    if (t.row === 0) {
+      return;
+    }
+
+    const k = Math.abs(t.row);
+    const from = rowY(Math.sign(t.row) * (k - 1));
+
+    if (side === 'W') {
+      const x = GEO.xW0 + (k - 1) * GEO.sp;
+
+      parts.push(lockSegment(x, from, x + GEO.dx, rowY(t.row)));
+    } else {
+      const x = GEO.xE0 + GEO.dx - (k - 1) * GEO.sp;
+
+      parts.push(lockSegment(x, from, x - GEO.dx, rowY(t.row)));
+    }
+  });
+
+  return parts.join('');
+}
+
 function lamp(x, y, green) {
   return '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + (green ? '#2ecc71' : '#e74c3c') + '" stroke="#000"/>';
 }
@@ -230,10 +281,21 @@ export class View {
     byId('dyn').innerHTML = out.join('');
   }
 
+  // Zamčené úseky: koleje (zámek T), zhlaví stanice (Th) a přibližovací trať před návěstidlem (Line).
   drawLockedTracks(game, out) {
     game.st.tracks.forEach((t) => {
       if (game.owner['T' + t.row]) {
-        out.push('<line x1="' + trackStart(t.row) + '" y1="' + rowY(t.row) + '" x2="' + trackEnd(t.row) + '" y2="' + rowY(t.row) + '" stroke="#f1c40f" stroke-width="6" opacity="0.45"/>');
+        out.push(lockSegment(trackStart(t.row), rowY(t.row), trackEnd(t.row), rowY(t.row)));
+      }
+    });
+
+    entrySides(game).forEach((side) => {
+      if (game.owner['Line' + side]) {
+        out.push(approachLock(side));
+      }
+
+      if (game.owner['Th' + side]) {
+        out.push(headLock(game, side));
       }
     });
   }
@@ -261,7 +323,7 @@ export class View {
     });
   }
 
-  // Návěstidla: vjezdové na každé straně a odjezdové u každé koleje (viz signals.js).
+  // Návěstidla: vjezdová na každé straně a odjezdová u každé koleje (viz signals.js).
   drawSignals(game, out) {
     entrySides(game).forEach((side) => {
       const signal = entrySignal(side);
@@ -302,7 +364,7 @@ export class View {
     });
   }
 
-  // Přejezdy: závory, výstražné lampy, silniční vozidla a výkřičník u přejezdu s postavenou cestou.
+  // Přejezdy: závory, výstražné lampy, silniční vozidla a vykřičník u přejezdu s postavenou cestou.
   drawCrossings(game, out) {
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];
