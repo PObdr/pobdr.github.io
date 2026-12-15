@@ -8,8 +8,8 @@ const SLANT_MARGIN = 140;
 
 const RAIN_COUNT = 110;
 const SNOW_COUNT = 70;
-const FOG_BIG = 8;
-const FOG_SMALL = 8;
+const FOG_CLUSTERS = 18;
+const FOG_LAYERS = 3;
 
 // Id vrstvy musí být jiné než id výběru počasí v menu (weather), jinak by prvek ve schématu
 // zastoupil výběr při další hře a počasí by se přestalo měnit.
@@ -81,63 +81,69 @@ function snow() {
   return tint('#0d1b2a', 0.1) + '<g class="snow">' + tiled('<g class="sway">' + flakes.join('') + '</g>') + '</g>';
 }
 
-// Měkké chuchvalce mlhy: každý má jiný tvar, sklon, průhlednost a nesouměrné zaostření barevného přechodu,
-// takže mlha nemá ostré ani pravidelné okraje a mezi nimi zůstávají průhledné mezery.
-const FOG_DEFS =
-  '<defs>' +
-  '<radialGradient id="fogG0" cx="0.5" cy="0.5" r="0.5" fx="0.4" fy="0.45">' +
-  '<stop offset="0" stop-color="#eef2f4" stop-opacity="0.7"/>' +
-  '<stop offset="0.5" stop-color="#e3e9ec" stop-opacity="0.32"/>' +
-  '<stop offset="1" stop-color="#e3e9ec" stop-opacity="0"/>' +
-  '</radialGradient>' +
-  '<radialGradient id="fogG1" cx="0.5" cy="0.5" r="0.5" fx="0.62" fy="0.55">' +
-  '<stop offset="0" stop-color="#eef2f4" stop-opacity="0.6"/>' +
-  '<stop offset="0.35" stop-color="#e3e9ec" stop-opacity="0.4"/>' +
-  '<stop offset="0.75" stop-color="#e3e9ec" stop-opacity="0.12"/>' +
-  '<stop offset="1" stop-color="#e3e9ec" stop-opacity="0"/>' +
-  '</radialGradient>' +
-  '<radialGradient id="fogG2" cx="0.5" cy="0.5" r="0.5" fx="0.5" fy="0.35">' +
-  '<stop offset="0" stop-color="#eef2f4" stop-opacity="0.5"/>' +
-  '<stop offset="0.6" stop-color="#e3e9ec" stop-opacity="0.2"/>' +
-  '<stop offset="1" stop-color="#e3e9ec" stop-opacity="0"/>' +
-  '</radialGradient>' +
-  '</defs>';
+// Tři různé přechody průhlednosti s nesouměrně posunutým středem, aby měly mraky měkké
+// a každý trochu jiný okraj.
+function fogGradient(id, fx, fy, stops) {
+  const items = stops.map(([offset, opacity]) => {
+    return '<stop offset="' + offset + '" stop-color="#e6ecef" stop-opacity="' + opacity + '"/>';
+  });
 
-function fogBlob(i, big) {
-  const salt = big ? 0 : 20;
-  const cx = AREA.x - 100 + noise(i, 6 + salt) * (AREA.w + 200);
-  const cy = 10 + noise(i, 7 + salt) * 400;
-  const rx = big ? 100 + noise(i, 8 + salt) * 200 : 40 + noise(i, 8 + salt) * 70;
-  const ry = big ? 24 + noise(i, 9 + salt) * 50 : 12 + noise(i, 9 + salt) * 24;
-  const rotation = (noise(i, 10 + salt) - 0.5) * 24;
-  const opacity = 0.4 + noise(i, 11 + salt) * 0.5;
-
-  return '<ellipse cx="' + cx.toFixed(0) + '" cy="' + cy.toFixed(0) + '" rx="' + rx.toFixed(0) + '" ry="' + ry.toFixed(0) +
-    '" fill="url(#fogG' + (i % 3) + ')" opacity="' + opacity.toFixed(2) +
-    '" transform="rotate(' + rotation.toFixed(1) + ' ' + cx.toFixed(0) + ' ' + cy.toFixed(0) + ')"/>';
+  return '<radialGradient id="' + id + '" cx="0.5" cy="0.5" r="0.5" fx="' + fx + '" fy="' + fy + '">' + items.join('') + '</radialGradient>';
 }
 
+const FOG_DEFS = '<defs>' +
+  fogGradient('fogG0', 0.4, 0.42, [[0, 0.75], [0.45, 0.4], [1, 0]]) +
+  fogGradient('fogG1', 0.6, 0.55, [[0, 0.65], [0.4, 0.42], [0.8, 0.12], [1, 0]]) +
+  fogGradient('fogG2', 0.5, 0.35, [[0, 0.55], [0.6, 0.22], [1, 0]]) +
+  '</defs>';
+
+// Mrak je shluk překrývajících se kulatých chuchvalců různé velikosti rozptýlených po vodorovné
+// elipse, takže má hrbolatý, nepravidelný obrys. Mezi mraky zůstávají průhledná místa.
+function fogCluster(c) {
+  const cx = AREA.x - 60 + noise(c, 6) * (AREA.w + 120);
+  const cy = 15 + noise(c, 7) * 390;
+  const spreadX = 90 + noise(c, 8) * 130;
+  const spreadY = 22 + noise(c, 9) * 40;
+  const puffs = 5 + Math.floor(noise(c, 10) * 5);
+  const out = [];
+
+  for (let p = 0; p < puffs; p++) {
+    const k = c * 20 + p;
+    const angle = noise(k, 11) * Math.PI * 2;
+    const dist = Math.sqrt(noise(k, 12));
+    const x = cx + Math.cos(angle) * dist * spreadX;
+    const y = cy + Math.sin(angle) * dist * spreadY;
+    const radius = 32 + noise(k, 13) * 43;
+    const opacity = 0.3 + noise(k, 14) * 0.35;
+
+    out.push('<circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="' + radius.toFixed(0) +
+      '" fill="url(#fogG' + (k % 3) + ')" opacity="' + opacity.toFixed(2) + '"/>');
+  }
+
+  return out.join('');
+}
+
+// Mraky se rozdělí do tří vrstev, které plynou různými směry a rychlostmi (extras.css).
 function fog() {
-  const slow = [];
-  const fast = [];
+  const layers = [];
 
-  for (let i = 0; i < FOG_BIG; i++) {
-    (i % 2 === 0 ? slow : fast).push(fogBlob(i, true));
+  for (let l = 0; l < FOG_LAYERS; l++) {
+    layers.push([]);
   }
 
-  for (let i = 0; i < FOG_SMALL; i++) {
-    (i % 2 === 0 ? fast : slow).push(fogBlob(i, false));
+  for (let c = 0; c < FOG_CLUSTERS; c++) {
+    layers[c % FOG_LAYERS].push(fogCluster(c));
   }
 
-  return FOG_DEFS + tint('#cfd8dc', 0.04) +
-    '<g class="drift-a">' + slow.join('') + '</g>' +
-    '<g class="drift-b">' + fast.join('') + '</g>';
+  return FOG_DEFS + tint('#cfd8dc', 0.06) + layers.map((items, l) => {
+    return '<g class="drift-' + 'abc'[l] + '">' + items.join('') + '</g>';
+  }).join('');
 }
 
 const BUILDERS = { rain: rain, snow: snow, fog: fog };
 
 // Vrstva počasí: déšť, sníh nebo mlha nad schématem, pod nočním ztmavením.
-// Zznačky se sestaví jen jednou při změně počasí a pohyb zajistí CSS animace (extras.css),
+// Značky se sestaví jen jednou při změně počasí a pohyb zajistí CSS animace (extras.css),
 // takže se vrstva nepřekresluje každý snímek. Při pauze hry se animace zastaví.
 export class WeatherLayer {
   constructor(svg, before) {

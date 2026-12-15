@@ -83,21 +83,31 @@
 
 @keyframes fogDriftA {
   from {
-    transform: translateX(-110px);
+    transform: translate(-110px, -8px);
   }
 
   to {
-    transform: translateX(110px);
+    transform: translate(110px, 10px);
   }
 }
 
 @keyframes fogDriftB {
   from {
-    transform: translateX(140px);
+    transform: translate(140px, 6px);
   }
 
   to {
-    transform: translateX(-140px);
+    transform: translate(-140px, -10px);
+  }
+}
+
+@keyframes fogDriftC {
+  from {
+    transform: translate(-60px, 12px);
+  }
+
+  to {
+    transform: translate(80px, -12px);
   }
 }
 
@@ -121,11 +131,16 @@
   animation: fogDriftB 70s ease-in-out infinite alternate;
 }
 
+#weatherLayer .drift-c {
+  animation: fogDriftC 55s ease-in-out infinite alternate;
+}
+
 #weatherLayer.paused .rain,
 #weatherLayer.paused .snow,
 #weatherLayer.paused .sway,
 #weatherLayer.paused .drift-a,
-#weatherLayer.paused .drift-b {
+#weatherLayer.paused .drift-b,
+#weatherLayer.paused .drift-c {
   animation-play-state: paused;
 }
 
