@@ -128,7 +128,8 @@ Všechny zvuky se generují v prohlížeči, nejsou k nim žádné soubory:
   do sklopení závor;
 - houkačka: dvoutónová lokomotivní houkačka (návěst Pozor, jeden dlouhý zvuk), když vlak stojí před
   nezavřeným přejezdem;
-- píšťalka: jeden krátký a jeden dlouhý zvuk trylkové píšťaly při rozjezdu zastavujícího vlaku;
+- píšťalka: jeden krátký a jeden dlouhý zvuk trylkové píšťaly ve chvíli, kdy je zastavující vlak připraven
+  k odjezdu (podle jízdního řádu, nejméně 30 s po zastavení), i když cesta ještě není postavena;
 - tikání pragotronu, bučák při pokutě a tón při úspěchu;
 - šum počasí a hukot jedoucích vlaků.
 
