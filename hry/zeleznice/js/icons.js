@@ -1,3 +1,6 @@
+import { GEO } from './config.js';
+import { stationLayout } from './layout.js';
+
 // SVG ikony pro menu: jednotný obrysový styl (barva se bere z CSS), žádné emoji.
 
 const CLOUD = 'M7 17a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 17 8.6 3.9 3.9 0 0 1 17 17z';
@@ -43,42 +46,34 @@ export function difficultyIcon(level, size) {
   return wrap(bars, size || 36);
 }
 
-// Schematická mapka stanice: hlavní kolej, vedlejší koleje s nástupišti, přejezdy, sever a druhá trať.
+// Mapka stanice se kreslí ze stejného rozložení jako scéna ve hře (layout.js), takže ukazuje skutečnou
+// geometrii: koleje, nástupiště, přejezdy, sever i druhou trať s křížením.
 export function stationMap(station) {
-  const y0 = 32;
-  const step = 9;
-  const parts = ['<line x1="4" y1="' + y0 + '" x2="116" y2="' + y0 + '"/>'];
+  const layout = stationLayout(station);
+  const parts = [];
 
-  station.tracks.forEach((t) => {
-    const y = y0 + t.row * step;
-
-    if (t.row !== 0) {
-      parts.push('<line x1="38" y1="' + y + '" x2="82" y2="' + y + '"/>');
-      parts.push('<line x1="28" y1="' + y0 + '" x2="38" y2="' + y + '"/>');
-      parts.push('<line x1="92" y1="' + y0 + '" x2="82" y2="' + y + '"/>');
-    }
-
-    if (t.platform) {
-      const py = y + (t.row < 0 ? -6 : 3);
-
-      parts.push('<rect x="48" y="' + py + '" width="24" height="3" fill="currentColor" stroke="none" opacity="0.45"/>');
-    }
+  layout.roads.forEach((r) => {
+    parts.push('<line x1="' + r.x + '" y1="0" x2="' + r.x + '" y2="420" stroke-width="26" opacity="0.22"/>');
   });
 
-  station.crossings.forEach((id) => {
-    const x = id === 'W' ? 14 : 106;
+  layout.lines.forEach((l) => {
+    const cls = l.kind === 'line' ? ' class="mapLine"' : '';
 
-    parts.push('<line x1="' + x + '" y1="6" x2="' + x + '" y2="58" stroke-dasharray="3 3" opacity="0.55"/>');
+    parts.push('<line x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '"' + cls + '/>');
   });
 
-  if (station.north) {
-    parts.push('<line x1="14" y1="2" x2="38" y2="' + (y0 - step) + '"/>');
+  layout.platforms.forEach((p) => {
+    parts.push('<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" fill="currentColor" stroke="none" opacity="0.45"/>');
+  });
+
+  if (layout.diamond) {
+    const d = layout.diamond;
+
+    parts.push('<rect x="' + (d.x - 18) + '" y="' + (d.y - 18) + '" width="36" height="36" transform="rotate(45 ' + d.x + ' ' + d.y + ')" class="mapLine"/>');
   }
 
-  if (station.line) {
-    parts.push('<line x1="100" y1="0" x2="100" y2="64" class="mapLine"/>');
-    parts.push('<rect x="96" y="' + (y0 - 4) + '" width="8" height="8" transform="rotate(45 100 ' + y0 + ')" class="mapLine"/>');
-  }
-
-  return '<svg viewBox="0 0 120 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + parts.join('') + '</svg>';
+  return '<svg viewBox="-40 0 1240 420" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" aria-hidden="true">' + parts.join('') + '</svg>';
 }
+
+// Dosah vykreslené mapky se shoduje s výřezem scény (viz index.html).
+export const MAP_EXTENT = { x: -40, width: 1240, height: 420, y0: GEO.y0 };

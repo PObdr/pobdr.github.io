@@ -1,6 +1,7 @@
 import { icon, difficultyIcon, stationMap } from './icons.js';
+import { opposite } from './geometry.js';
 
-const STEPS = ['Obtížnost', 'Stanice', 'Režim', 'Čas a počasí'];
+const BASE_STEPS = ['Obtížnost', 'Stanice', 'Režim', 'Čas a počasí'];
 
 const DIFFICULTIES = [
   { id: 'easy', name: 'Lehká', text: 'Málo vlaků a jednoduché cesty.', level: 1 },
@@ -9,15 +10,12 @@ const DIFFICULTIES = [
   { id: 'expert', name: 'Expert', text: 'Úvrať, druhá trať a křížení.', level: 4 }
 ];
 
-// Obtížnost stanic; neznámá stanice se zařadí mezi střední.
-const STATION_LEVEL = {
-  lipova: 'easy',
-  stredov: 'medium',
-  brodec: 'medium',
-  uzlov: 'hard',
-  'kutna-hora': 'expert',
-  krizov: 'expert'
-};
+// Hranice skóre složitosti stanice pro zařazení do obtížnosti (viz complexity).
+const LEVEL_LIMITS = [
+  { id: 'easy', below: 13.5 },
+  { id: 'medium', below: 16.5 },
+  { id: 'hard', below: 20 }
+];
 
 const MODES = [
   { id: 'shift', name: 'Směna', text: 'Asi 40 minut herního času, na konci body.', icon: 'clock' },
@@ -35,6 +33,40 @@ const DAYPART_ICONS = {
 
 const WEATHER_ICONS = { clear: 'sun', rain: 'rain', snow: 'snow', fog: 'fog', random: 'dice' };
 
+// Vlak, který odjíždí opačným koncem koleje, než přijel, couvá (stejná podmínka jako v modelu).
+function reverses(train) {
+  if (!train.stop || train.line) {
+    return false;
+  }
+
+  const to = train.to || opposite(train.side);
+
+  return (train.side !== 'E') !== (to === 'E');
+}
+
+// Složitost stanice z jejích dat: počet kolejí a přejezdů, severní větev, druhá trať, couvání
+// a hustota ručního jízdního řádu. Nová stanice se tak zařadí sáma; pole station.difficulty
+// (easy, medium, hard, expert) hodnotu přepíše.
+export function complexity(station) {
+  return station.tracks.length * 2 +
+    station.crossings.length * 1.5 +
+    station.trains.length * 0.5 +
+    (station.north ? 4 : 0) +
+    (station.line ? 5 : 0) +
+    station.trains.filter(reverses).length * 0.3;
+}
+
+export function levelOf(station) {
+  if (station.difficulty) {
+    return station.difficulty;
+  }
+
+  const score = complexity(station);
+  const found = LEVEL_LIMITS.find((l) => score < l.below);
+
+  return found ? found.id : 'expert';
+}
+
 function tile(group, value, selected, iconHtml, title, text) {
   return '<button type="button" class="tile' + (selected ? ' selected' : '') + '" data-group="' + group + '" data-value="' + value + '">' +
     '<span class="tileIcon">' + iconHtml + '</span>' +
@@ -51,7 +83,8 @@ function splitLabel(label) {
 }
 
 // Průvodce začátkem hry: obtížnost, stanice, režim a nakonec denní doba s počasím. Výběr se dělá
-// kliknutím na dlaždici; volba obtížnosti rovnou posune na další krok.
+// kliknutím na dlaždici; volba obtížnosti rovnou posune dál. Má-li obtížnost jedinou stanici,
+// vybere se sáma a krok se přeskočí.
 export class Menu {
   constructor(config) {
     this.stations = config.stations;
@@ -81,7 +114,7 @@ export class Menu {
       }
     });
 
-    this.back.addEventListener('click', () => this.go(this.state.step - 1));
+    this.back.addEventListener('click', () => this.go(this.previousStep()));
     this.next.addEventListener('click', () => this.advance());
     this.render();
   }
@@ -91,12 +124,17 @@ export class Menu {
     this.render();
   }
 
-  levelOf(station) {
-    return STATION_LEVEL[station.id] || 'medium';
+  pool() {
+    return this.stations.filter((s) => levelOf(s) === this.state.difficulty);
   }
 
-  pool() {
-    return this.stations.filter((s) => this.levelOf(s) === this.state.difficulty);
+  // Obtížnost s jedinou stanicí: volba stanice se přeskočí.
+  single() {
+    return this.state.difficulty !== null && this.pool().length === 1;
+  }
+
+  previousStep() {
+    return this.state.step === 2 && this.single() ? 0 : this.state.step - 1;
   }
 
   // Hodnoty vybrané hráčem; náhodná stanice se vybere až teď z vybrané obtížnosti.
@@ -112,8 +150,10 @@ export class Menu {
     this.state[group] = value;
 
     if (group === 'difficulty') {
-      this.state.station = 'random';
-      this.go(1);
+      const pool = this.pool();
+
+      this.state.station = pool.length === 1 ? pool[0].id : 'random';
+      this.go(pool.length === 1 ? 2 : 1);
 
       return;
     }
@@ -122,12 +162,12 @@ export class Menu {
   }
 
   go(step) {
-    this.state.step = Math.max(0, Math.min(STEPS.length - 1, step));
+    this.state.step = Math.max(0, Math.min(BASE_STEPS.length - 1, step));
     this.render();
   }
 
   advance() {
-    if (this.state.step === STEPS.length - 1) {
+    if (this.state.step === BASE_STEPS.length - 1) {
       this.onStart(this.options());
 
       return;
@@ -138,12 +178,25 @@ export class Menu {
 
   /* ---------- Vykreslení ---------- */
 
+  // Názvy kroků; přeskočený krok stanice ukazuje jméno vybrané stanice.
+  stepNames() {
+    const names = BASE_STEPS.slice();
+
+    if (this.single()) {
+      names[1] = this.pool()[0].name;
+    }
+
+    return names;
+  }
+
   render() {
     const step = this.state.step;
-    const last = step === STEPS.length - 1;
+    const last = step === BASE_STEPS.length - 1;
+    const skipped = this.single() ? 1 : -1;
 
-    this.steps.innerHTML = STEPS.map((name, i) => {
-      const cls = i === step ? ' class="current"' : (i < step ? ' class="done"' : '');
+    this.steps.innerHTML = this.stepNames().map((name, i) => {
+      const done = i < step || (i === skipped && step > 1);
+      const cls = i === step ? ' class="current"' : (done ? ' class="done"' : '');
 
       return '<li' + cls + '><span>' + (i + 1) + '</span>' + name + '</li>';
     }).join('');
@@ -161,7 +214,7 @@ export class Menu {
     const counts = {};
 
     this.stations.forEach((s) => {
-      counts[this.levelOf(s)] = (counts[this.levelOf(s)] || 0) + 1;
+      counts[levelOf(s)] = (counts[levelOf(s)] || 0) + 1;
     });
 
     return '<div class="tiles">' + DIFFICULTIES.map((d) => {
