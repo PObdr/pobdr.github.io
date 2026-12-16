@@ -52,6 +52,8 @@ export class Controller {
     this.session = null;
     this.crossed = new Set();
     this.ui = { selectedSide: null, speed: 1, weatherOn: true };
+    this.resumeSpeed = 1;
+    this.pauseShown = false;
     this.lastTs = 0;
     this.lastCheck = 0;
     this.phaseKey = '';
@@ -85,12 +87,15 @@ export class Controller {
     });
 
     byId('endBtn').addEventListener('click', () => this.finish());
+    byId('quitBtn').addEventListener('click', () => this.finish());
+    byId('resumeBtn').addEventListener('click', () => this.setSpeed(this.resumeSpeed));
 
     byId('weatherBtn').addEventListener('click', () => {
       this.ui.weatherOn = !this.ui.weatherOn;
     });
 
     document.addEventListener('click', (event) => this.onClick(event));
+    document.addEventListener('keydown', (event) => this.onKey(event));
     requestAnimationFrame((ts) => this.frame(ts));
   }
 
@@ -182,12 +187,15 @@ export class Controller {
     this.ui.selectedSide = null;
     this.ui.speed = 1;
     this.ui.weatherOn = true;
+    this.resumeSpeed = 1;
+    this.pauseShown = false;
     this.phaseKey = '';
     this.lastLogCount = this.game.logs.length;
     this.trainStates = {};
     this.hornAt = {};
     this.whistled = new Set();
     this.sound.unlock();
+    this.view.hidePause();
     this.view.showMenu(false);
     this.view.buildScene(this.game);
     this.view.buildPanel(this.game);
@@ -424,6 +432,17 @@ export class Controller {
     this.dispatch(attrs);
   }
 
+  // Esc zastaví běžící hru a v pauze ji znovu rozběhne původní rychlostí.
+  onKey(event) {
+    const menuOpen = !byId('overlay').classList.contains('hidden');
+
+    if (event.key !== 'Escape' || !this.game || this.session.ended || menuOpen) {
+      return;
+    }
+
+    this.setSpeed(this.ui.speed === 0 ? this.resumeSpeed : 0);
+  }
+
   dispatch(a) {
     if ('data-sig' in a) {
       this.selectSide(a['data-sig']);
@@ -448,11 +467,34 @@ export class Controller {
     }
   }
 
+  // Rychlost 0 je pauza; původní rychlost se zapamatuje, aby ŠPokračovat“ vrátilo hru tam, kde byla.
   setSpeed(speed) {
+    if (speed === 0 && this.ui.speed !== 0) {
+      this.resumeSpeed = this.ui.speed;
+    }
+
     this.ui.speed = speed;
 
     if (speed !== 0 && this.game.notice === PAUSE_NOTICE) {
       this.game.notice = '';
+    }
+  }
+
+  // Okno pauzy se zobrazí při zastavené běžící hře a skryje po pokračování nebo ukončení.
+  updatePause() {
+    const paused = this.ui.speed === 0 && !this.session.ended;
+
+    if (paused === this.pauseShown) {
+      return;
+    }
+
+    this.pauseShown = paused;
+
+    if (paused) {
+      this.view.showPause(this.game, this.session.mode === 'endless');
+      byId('resumeBtn').focus();
+    } else {
+      this.view.hidePause();
     }
   }
 
@@ -562,6 +604,7 @@ export class Controller {
       this.updatePhase();
       this.updateWeatherButton();
       this.updateTutorial();
+      this.updatePause();
       this.updateSound(ts);
       this.checkLive(ts);
     }
