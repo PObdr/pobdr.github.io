@@ -113,13 +113,24 @@
           <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu, a před rozjezdem píšťá výzvu k pohotovosti. Vlak, který odjíždí opačným koncem koleje, couvá.</li>
           <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu.</li>
           <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc. Počasí (déšť, sníh, mlha) je jen vizuální a dá se ve hře vypnout tlačítkem v záhlaví.</li>
-          <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze nelze nic stavět.</li>
+          <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze (tlačítko ⏸ nebo klávesa Esc) se zobrazí statistiky a nelze nic stavět.</li>
           <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
         </ul>
       </details>
       <div class="menuButtons">
         <button id="startBtn" class="primary">Zahájit směnu</button>
         <button id="tutorialBtn">Tutoriál</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="card">
+      <h2>Pauza</h2>
+      <div id="pauseBody"></div>
+      <div class="menuButtons">
+        <button id="resumeBtn" class="primary">Pokračovat</button>
+        <button id="quitBtn">Ukončit směnu</button>
       </div>
     </div>
   </div>

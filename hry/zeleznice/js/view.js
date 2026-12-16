@@ -128,6 +128,28 @@ function drawBarrier(b) {
     post;
 }
 
+// Tabulka odbavených vlaků se zpožděním a body; společná pro výsledky i okno pauzy.
+function recordsTable(game) {
+  if (!game.records.length) {
+    return '<p>Zatím nebyl odbaven žádný vlak.</p>';
+  }
+
+  const rows = game.records.map((r) => {
+    return '<tr><td>' + r.no + '</td><td>' + Math.round(r.delay / 6) / 10 + ' min</td><td>' + r.pts + '</td></tr>';
+  }).join('');
+
+  return '<table><thead><tr><th>Vlak</th><th>Zpoždění</th><th>Body</th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
+// Řádek o čekání aut se zobrazí jen u stanic, které mají přejezd.
+function roadWaitLine(game) {
+  if (!Object.keys(game.crossings).length) {
+    return '';
+  }
+
+  return '<p>Čekání aut na přejezdech: ' + Math.round(game.roadWait / 60) + ' auto-minut.</p>';
+}
+
 // Pohled: vykresluje stav modelu do SVG a ovládacího panelu.
 export class View {
   constructor() {
@@ -135,7 +157,7 @@ export class View {
     this.logCount = -1;
   }
 
-  /* ---------- Menu a výsledky ---------- */
+  /* ---------- Menu, pauza a výsledky ---------- */
 
   renderMenu(stations) {
     byId('stationList').innerHTML = stations.map((s, i) => {
@@ -154,25 +176,38 @@ export class View {
     byId('overlay').classList.toggle('hidden', !visible);
   }
 
-  // Řádek o čekání aut se zobrazí jen u stanic, které mají přejezd.
   showResults(game) {
-    const rows = game.records.map((r) => {
-      return '<tr><td>' + r.no + '</td><td>' + Math.round(r.delay / 6) / 10 + ' min</td><td>' + r.pts + '</td></tr>';
-    }).join('');
-    const roadWait = Object.keys(game.crossings).length
-      ? '<p>Čekání aut na přejezdech: ' + Math.round(game.roadWait / 60) + ' auto-minut.</p>'
-      : '';
-
     byId('resultsBody').innerHTML =
       '<p>Celkem bodů: <strong>' + game.totalScore() + '</strong> (z ' + game.trains.length * 100 + ')</p>' +
-      roadWait +
-      '<table><thead><tr><th>Vlak</th><th>Zpoždění</th><th>Body</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      roadWaitLine(game) +
+      recordsTable(game);
 
     byId('results').classList.remove('hidden');
   }
 
   hideResults() {
     byId('results').classList.add('hidden');
+  }
+
+  // Okno pauzy: aktuální statistiky ve stejné formě jako na konci směny. V nekonečném provozu se
+  // počet vlaků neuvádí vzhledem k celku.
+  showPause(game, endless) {
+    const total = endless ? '' : ' z ' + game.trains.length;
+    const penalties = game.trains.reduce((sum, t) => sum + t.penalty, 0);
+    const penaltyLine = penalties ? '<p>Pokuty podle D1: ' + penalties + ' b.</p>' : '';
+
+    byId('pauseBody').innerHTML =
+      '<p>Herní čas: <strong>' + fmtTime(game.now, false) + '</strong></p>' +
+      '<p>Body: <strong>' + game.totalScore() + '</strong> · odbaveno vlaků: <strong>' + game.records.length + '</strong>' + total + '</p>' +
+      penaltyLine +
+      roadWaitLine(game) +
+      recordsTable(game);
+
+    byId('pause').classList.remove('hidden');
+  }
+
+  hidePause() {
+    byId('pause').classList.add('hidden');
   }
 
   /* ---------- Statická vrstva ---------- */
