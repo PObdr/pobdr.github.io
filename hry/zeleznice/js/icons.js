@@ -1,3 +1,5 @@
+import { GEO } from './config.js';
+import { rowY } from './geometry.js';
 import { stationLayout } from './layout.js';
 
 // SVG ikony pro menu: jednotný obrysový styl (barva se bere z CSS), žádné emoji.
@@ -31,6 +33,11 @@ const SHAPES = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="15" cy="15" r="1"/>'
 };
 
+// Okraje mapky stanice na schématu: vodorovně od západího po východní návěstidlo, svisle podle kolejí.
+const MAP_X = { from: 90, to: 1150 };
+const MAP_MARGIN = 34;
+const MAP_EXTRA = 120;
+
 function wrap(content, size) {
   return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" ' +
     'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + content + '</svg>';
@@ -54,31 +61,96 @@ export function difficultyIcon(level, size) {
   return wrap(bars, size || 36);
 }
 
-// Mapka stanice se kreslí ze stejného rozložení jako scéna ve hře (layout.js), takže ukazuje skutečnou
-// geometrii: koleje, nástupiště, přejezdy, sever i druhou trať s křížením.
+// Svislý rozsah mapky: koleje stanice s okrajem; severní větev a druhá trať dostanou navíc místo,
+// aby byly vidět.
+function mapBounds(station) {
+  const rows = station.tracks.map((t) => t.row);
+  let top = rowY(Math.min(...rows)) - MAP_MARGIN;
+  let bottom = rowY(Math.max(...rows)) + MAP_MARGIN;
+
+  if (station.north) {
+    top = Math.min(top, rowY(GEO.northRow) - MAP_EXTRA);
+  }
+
+  if (station.line) {
+    top = Math.min(top, GEO.y0 - MAP_EXTRA);
+    bottom = Math.max(bottom, GEO.y0 + MAP_EXTRA);
+  }
+
+  return { x0: MAP_X.from, x1: MAP_X.to, y0: top, y1: bottom };
+}
+
+// Ořez úsečky obdélníkem (Liang–Barsky); úsečka mimo něj vrátí null.
+function clipLine(l, b) {
+  const dx = l.x2 - l.x1;
+  const dy = l.y2 - l.y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [l.x1 - b.x0, b.x1 - l.x1, l.y1 - b.y0, b.y1 - l.y1];
+  let t0 = 0;
+  let t1 = 1;
+
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) {
+      if (q[i] < 0) {
+        return null;
+      }
+    } else {
+      const r = q[i] / p[i];
+
+      if (p[i] < 0) {
+        if (r > t1) {
+          return null;
+        }
+
+        t0 = Math.max(t0, r);
+      } else {
+        if (r < t0) {
+          return null;
+        }
+
+        t1 = Math.min(t1, r);
+      }
+    }
+  }
+
+  return { x1: l.x1 + t0 * dx, y1: l.y1 + t0 * dy, x2: l.x1 + t1 * dx, y2: l.y1 + t1 * dy, kind: l.kind };
+}
+
+function mapLine(l) {
+  return '<line class="map-' + l.kind + '" x1="' + l.x1.toFixed(1) + '" y1="' + l.y1.toFixed(1) + '" x2="' + l.x2.toFixed(1) + '" y2="' + l.y2.toFixed(1) + '"/>';
+}
+
+// Stylizovaná mapka stanice generovaná z rozložení (layout.js), tedy ze stejných dat jako scéna:
+// bez pozadí, ořezaná na rozsah stanice. Hlavní kolej je výraznější, vedlejší koleje tenké s nástupišti,
+// silnice přerušovaně, druhá trať žlutě s křížením. Barvy a tloušťky dává CSS (třída map-*).
 export function stationMap(station) {
   const layout = stationLayout(station);
+  const b = mapBounds(station);
   const parts = [];
 
   layout.roads.forEach((r) => {
-    parts.push('<line x1="' + r.x + '" y1="0" x2="' + r.x + '" y2="420" stroke-width="26" opacity="0.22"/>');
+    parts.push('<line class="map-road" x1="' + r.x + '" y1="' + b.y0 + '" x2="' + r.x + '" y2="' + b.y1 + '"/>');
   });
 
   layout.lines.forEach((l) => {
-    const cls = l.kind === 'line' ? ' class="mapLine"' : '';
+    const clipped = clipLine(l, b);
 
-    parts.push('<line x1="' + l.x1 + '" y1="' + l.y1 + '" x2="' + l.x2 + '" y2="' + l.y2 + '"' + cls + '/>');
+    if (clipped) {
+      parts.push(mapLine(clipped));
+    }
   });
 
   layout.platforms.forEach((p) => {
-    parts.push('<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" fill="currentColor" stroke="none" opacity="0.45"/>');
+    parts.push('<rect class="map-platform" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="5"/>');
   });
 
   if (layout.diamond) {
     const d = layout.diamond;
 
-    parts.push('<rect x="' + (d.x - 18) + '" y="' + (d.y - 18) + '" width="36" height="36" transform="rotate(45 ' + d.x + ' ' + d.y + ')" class="mapLine"/>');
+    parts.push('<rect class="map-diamond" x="' + (d.x - 15) + '" y="' + (d.y - 15) + '" width="30" height="30" transform="rotate(45 ' + d.x + ' ' + d.y + ')"/>');
   }
 
-  return '<svg viewBox="-40 0 1240 420" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" aria-hidden="true">' + parts.join('') + '</svg>';
+  const box = [b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0].join(' ');
+
+  return '<svg viewBox="' + box + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + parts.join('') + '</svg>';
 }
