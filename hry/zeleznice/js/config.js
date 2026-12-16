@@ -8,6 +8,9 @@ export const GEO = {
   edge: { W: -300, E: 1500 },
   northEdge: { x: 130, y: -260 },
   northRow: -1,
+  // Křížení druhé tratě (sever–jih) s hlavní kolejí na východním zhlaví; okraje druhé tratě nad a pod schématem.
+  diamond: { x: 1085 },
+  lineEdge: { U: -300, D: 720 },
   platformLen: 230,
   railMin: -700,
   railMax: 1900,

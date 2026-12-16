@@ -15,9 +15,11 @@ export const BARRIER_LENGTH = 40;
 const BARRIER_POST_X = 20;
 const BARRIER_POST_Y = 26;
 
-// Strany, odkud do stanice vedou vjezdy: západ a východ, případně ještě sever.
+// Strany, odkud do stanice vedou vjezdy: západ a východ, případně sever a konce druhé tratě.
 export function entrySides(game) {
-  return game.st.north ? ['W', 'E', 'N'] : ['W', 'E'];
+  const sides = game.st.north ? ['W', 'E', 'N'] : ['W', 'E'];
+
+  return game.st.line ? sides.concat(['U', 'D']) : sides;
 }
 
 // Vjezdové návěstidlo: Volno, když je postavena cesta pro nejbližší vlak z dané strany

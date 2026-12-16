@@ -4,14 +4,29 @@ export function rowY(row) {
   return GEO.y0 + row * GEO.dy;
 }
 
-// Výchozí cílová strana: vlak ze západu odjíždí na východ a naopak; vlak ze severu odjíždí na východ.
+// Strana druhé tratě (U = od severu, D = od jihu), která kříží hlavní kolej.
+export function isLineSide(side) {
+  return side === 'U' || side === 'D';
+}
+
+// Výchozí cílová strana: vlak ze západu odjíždí na východ a naopak; vlak ze severu odjíždí na východ;
+// vlak po druhé trati jede na její protilehlý konec.
 export function opposite(side) {
+  if (side === 'U') {
+    return 'D';
+  }
+
+  if (side === 'D') {
+    return 'U';
+  }
+
   return side === 'W' ? 'E' : (side === 'E' ? 'W' : 'E');
 }
 
-// Zobrazené označení strany: západ (Z), východ (V) a sever (S). Interně se používají klíče W, E a N.
+// Zobrazené označení strany: západ (Z), východ (V), sever (S) a jih (J). Interně se používají klíče
+// W, E, N a u druhé tratě U a D.
 export function sideName(side) {
-  return { W: 'Z', E: 'V', N: 'S' }[side];
+  return { W: 'Z', E: 'V', N: 'S', U: 'S', D: 'J' }[side];
 }
 
 export function trackStart(row) {
@@ -62,8 +77,16 @@ export function platformStop(side, row, len) {
 }
 
 // Body od okraje mapy po začátek koleje (řetěz výhybek). Severní spojka vede přímo na začátek
-// jedné koleje (GEO.northRow), ostatní koleje ze severu dostupné nejsou.
+// jedné koleje (GEO.northRow), ostatní koleje ze severu dostupné nejsou. U druhé tratě vede příjezd
+// od okraje až ke křížení s hlavní kolejí.
 export function ladder(side, row) {
+  if (isLineSide(side)) {
+    return [
+      { x: GEO.diamond.x, y: GEO.lineEdge[side] },
+      { x: GEO.diamond.x, y: GEO.y0 }
+    ];
+  }
+
   if (side === 'N') {
     return [
       { x: GEO.northEdge.x, y: GEO.northEdge.y },
@@ -98,6 +121,8 @@ export function ladder(side, row) {
   return pts;
 }
 
+// Dráha: body, kumulativní délky, značky, polohy přejezdů pozemních komunikací (cross) a polohy
+// křížení s druhou traťí (diamond), obojí jako vzdálenost od začátku dráhy.
 export function makePath(pts, marks) {
   const cum = [0];
 
@@ -112,6 +137,8 @@ export function makePath(pts, marks) {
   });
 
   const cross = [];
+  const diamond = [];
+  const dx = GEO.diamond.x;
 
   ['W', 'E'].forEach((id) => {
     const cx = GEO.cross[id];
@@ -127,14 +154,42 @@ export function makePath(pts, marks) {
     }
   });
 
-  return { pts: pts, cum: cum, length: cum[cum.length - 1], marks: markDist, cross: cross };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const flat = Math.abs(a.y - GEO.y0) < 0.1 && Math.abs(b.y - GEO.y0) < 0.1;
+    const vertical = Math.abs(a.x - dx) < 0.1 && Math.abs(b.x - dx) < 0.1;
+
+    if (flat && dx >= Math.min(a.x, b.x) && dx <= Math.max(a.x, b.x)) {
+      diamond.push({ s: cum[i] + Math.abs(dx - a.x) });
+    } else if (vertical && GEO.y0 >= Math.min(a.y, b.y) && GEO.y0 <= Math.max(a.y, b.y)) {
+      diamond.push({ s: cum[i] + Math.abs(GEO.y0 - a.y) });
+    }
+  }
+
+  return { pts: pts, cum: cum, length: cum[cum.length - 1], marks: markDist, cross: cross, diamond: diamond };
+}
+
+// Celá druhá trať od jednoho okraje k druhému; vlak jen projíždí přes křížení.
+function linePath(side) {
+  const x = GEO.diamond.x;
+
+  return makePath([
+    { x: x, y: GEO.lineEdge[side] },
+    { x: x, y: GEO.lineEdge[opposite(side)] }
+  ], {});
 }
 
 // Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd) a reverse (odjezd po
 // couvání, když vlak odjíždí opačným koncem koleje, než přijel). Pro stop a reverse je potřeba
 // délka vlaku. exitSide je cílová strana (výchozí protilehlá). Zastavující vlak (atPlatform)
 // stojí uprostřed nástupiště, projíždějící vlak čekající na odjezd stojí u odjezdového návěstidla.
+// Vlak na druhé trati (U, D) má vždy jen průjezdovou cestu.
 export function buildPath(side, mode, row, len, exitSide, atPlatform) {
+  if (isLineSide(side)) {
+    return linePath(side);
+  }
+
   const exitTo = exitSide || opposite(side);
   const stopAt = atPlatform ? platformStop(side, row, len) : stopX(side, row);
   const stop = { x: stopAt, y: rowY(row) };
@@ -213,11 +268,13 @@ export function pathFrom(path, s) {
 
 // Vjezdové návěstidlo strany: místo, odkud vede sloupek (base), a poloha lampy (lamp).
 // Severní návěstidlo stojí na spojce ve vzdálenosti SIG_S od jejího začátku, vlevo od ní.
+// Návěstidla druhé tratě stojí stejně daleko od okraje, lampa je vlevo (U) nebo vpravo (D).
 export function entrySignal(side) {
-  if (side === 'N') {
-    const p = posAt(approachPath('N'), SIG_S);
+  if (side === 'N' || isLineSide(side)) {
+    const p = posAt(approachPath(side), SIG_S);
+    const shift = side === 'D' ? 26 : -26;
 
-    return { base: { x: p.x, y: p.y }, lamp: { x: p.x - 26, y: p.y } };
+    return { base: { x: p.x, y: p.y }, lamp: { x: p.x + shift, y: p.y } };
   }
 
   const x = GEO.sig[side];
