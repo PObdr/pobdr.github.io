@@ -22,7 +22,11 @@ const AMBIENT = {
   fog: { type: 'lowpass', freq: 240, gain: 0.05 }
 };
 
-const FLAP_MIN_GAP = 0.09;
+// Pragotron: každá změna na tabuli zazní jako řada rychlých cvakání za sebou (nejméně čtyři, někdy až
+// šest), aby to znělo jako překlápění lístků, a ne jedno klapnutí. Další řada začne až po doznění té první.
+const FLAP_CLICKS = 4;
+const FLAP_EXTRA_CLICKS = 2;
+const FLAP_SPACING = 0.06;
 
 // Elektronický přejezdový zvonek: souvislé údery bez pauzy střídající dvě výšky tónu.
 const BELL_PERIOD = 0.22;
@@ -30,13 +34,16 @@ const BELL_PITCHES = [1430, 1180];
 const BELL_LOOKAHEAD = 0.4;
 const BELL_TICK_MS = 150;
 
-// Lokomotivní houkačka (návěst Pozor) je dvoutónová a nízká.
-const HORN_TONES = [196, 247];
+// Lokomotivní houkačka i píšťala jsou dvoutoné: hluboký tón 370 Hz a vysoký 660 Hz, které znějí spolu.
+// Evropské houkačky se ladiť do rozsahu 311 až 660 Hz (norma s tolerancem ±20 Hz); 370 Hz je hluboký tón
+// podle UIC 644. Pilový průběh se zamčeným filtrem dává trubkový, bohatý zvuk s harmonickými.
+const HORN_TONES = [370, 660];
+const HORN_PEAKS = [0.075, 0.06];
+const HORN_LOWPASS = 2600;
 
-// Trylková píšťalka: střední výška tónu a rychlé kolísání zrnka v píšťale.
-const WHISTLE_FREQ = 1750;
-const WHISTLE_TRILL_HZ = 26;
-const WHISTLE_TRILL_DEPTH = 55;
+// Píšťalka má stejné dva tóny, ale zní kratší: jeden krátký a jeden dlouhý zvuk.
+const WHISTLE_TONES = HORN_TONES;
+const WHISTLE_PEAKS = [0.06, 0.05];
 
 // Hukot jízdy se zapne, když úroveň vlaků přesáhne první hodnotu, a vypne, když klesne pod druhou.
 const ROLL_ON_LEVEL = 0.04;
@@ -72,7 +79,7 @@ export class SoundEngine {
     this.ambientKind = '';
     this.ambientNodes = null;
     this.active = true;
-    this.lastFlap = 0;
+    this.flapUntil = 0;
   }
 
   save() {
@@ -263,48 +270,30 @@ export class SoundEngine {
 
   /* ---------- Houkačka a píšťalka ---------- */
 
-  // Návěst Pozor: jeden dlouhý zvuk dvoutónové lokomotivní houkačky, nejméně dvě sekundy.
+  // Dvoutoná znìlka: všechny tóny spolu s vlastní hlasitostí, pilový průběh se zamčeným filtrem.
+  chord(tones, peaks, options) {
+    tones.forEach((freq, i) => {
+      this.tone({
+        freq: freq,
+        type: 'sawtooth',
+        start: options.start,
+        dur: options.dur,
+        peak: peaks[i],
+        pan: options.pan,
+        attack: options.attack,
+        release: options.release,
+        lowpass: HORN_LOWPASS
+      });
+    });
+  }
+
+  // Navěst Pozor: jeden dlouhý zvuk dvoutoné lokomotivní houkačky, nejméně dvě sekundy.
   horn(pan) {
     if (!this.audible('horn')) {
       return;
     }
 
-    const start = this.ctx.currentTime;
-
-    HORN_TONES.forEach((freq) => {
-      this.tone({ freq: freq, type: 'sawtooth', start: start, dur: 2.2, peak: 0.12, pan: pan, attack: 0.08, release: 0.25, lowpass: 1100 });
-    });
-  }
-
-  // Jeden zvuk trylkové píšťaly: tón s rychlým kolísáním výšky a tichým druhým harmonickým tónem.
-  whistleBlast(start, dur, pan) {
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const trill = ctx.createOscillator();
-    const depth = ctx.createGain();
-    const gain = ctx.createGain();
-    const end = start + dur;
-
-    osc.type = 'sine';
-    osc.frequency.value = WHISTLE_FREQ;
-    trill.frequency.value = WHISTLE_TRILL_HZ;
-    depth.gain.value = WHISTLE_TRILL_DEPTH;
-    trill.connect(depth);
-    depth.connect(osc.frequency);
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(0.1, start + 0.03);
-    gain.gain.setValueAtTime(0.1, Math.max(start + 0.03, end - 0.06));
-    gain.gain.linearRampToValueAtTime(0.0001, end);
-
-    osc.connect(gain);
-    gain.connect(this.route(pan));
-    osc.start(start);
-    trill.start(start);
-    osc.stop(end + 0.05);
-    trill.stop(end + 0.05);
-
-    this.tone({ freq: WHISTLE_FREQ * 2, type: 'sine', start: start, dur: dur, peak: 0.02, pan: pan, attack: 0.03, release: 0.06 });
+    this.chord(HORN_TONES, HORN_PEAKS, { start: this.ctx.currentTime, dur: 2.2, pan: pan, attack: 0.08, release: 0.25 });
   }
 
   // Píšťalka, když je vlak připraven k odjezdu: jeden krátký a jeden dlouhý zvuk (výzva k pohotovosti).
@@ -315,13 +304,30 @@ export class SoundEngine {
 
     const start = this.ctx.currentTime;
 
-    this.whistleBlast(start, 0.35, pan);
-    this.whistleBlast(start + 0.75, 1, pan);
+    this.chord(WHISTLE_TONES, WHISTLE_PEAKS, { start: start, dur: 0.35, pan: pan, attack: 0.03, release: 0.08 });
+    this.chord(WHISTLE_TONES, WHISTLE_PEAKS, { start: start + 0.75, dur: 1, pan: pan, attack: 0.03, release: 0.12 });
   }
 
   /* ---------- Tabule, pokuty, úspěchy ---------- */
 
-  // Krátké klapnutí lístků pragotronu; nejčastěji každých 90 ms.
+  // Jedno klapnutí lístku: krátký šum, jehož výška mírně kolísá, aby cvakání neznělo strojově.
+  click(start) {
+    const source = this.ctx.createBufferSource();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    source.buffer = this.noise;
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800 + Math.random() * 1000;
+    gain.gain.setValueAtTime(0.09, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.05);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    source.start(start, Math.random() * 1.5, 0.06);
+  }
+
+  // Změna na tabuli: několik cvakání za sebou. Pokud řada ještě zní, další se nespustí.
   flap() {
     if (!this.audible('board')) {
       return;
@@ -329,25 +335,19 @@ export class SoundEngine {
 
     const now = this.ctx.currentTime;
 
-    if (now - this.lastFlap < FLAP_MIN_GAP) {
+    if (now < this.flapUntil) {
       return;
     }
 
-    this.lastFlap = now;
+    const count = FLAP_CLICKS + Math.floor(Math.random() * (FLAP_EXTRA_CLICKS + 1));
+    let at = now;
 
-    const source = this.ctx.createBufferSource();
-    const filter = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
+    for (let i = 0; i < count; i++) {
+      this.click(at);
+      at += FLAP_SPACING * (0.8 + Math.random() * 0.4);
+    }
 
-    source.buffer = this.noise;
-    filter.type = 'bandpass';
-    filter.frequency.value = 2200;
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.master);
-    source.start(now, Math.random() * 1.5, 0.06);
+    this.flapUntil = at + 0.04;
   }
 
   buzzer() {
