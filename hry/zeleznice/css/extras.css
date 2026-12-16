@@ -45,6 +45,17 @@
   margin-left: 8px;
 }
 
+/* Hlasitost v záhlaví */
+#volume {
+  width: 80px;
+  vertical-align: middle;
+}
+
+.soundOptions label {
+  display: block;
+  padding: 2px 0;
+}
+
 /* Tlačítko počasí se zobrazí jen při jiném než jasném počasí */
 #weatherBtn.hidden {
   display: none;

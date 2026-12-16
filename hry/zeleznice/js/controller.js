@@ -14,8 +14,13 @@ import { Achievements } from './achievements.js';
 import { Tutorial, TUTORIAL_STATION } from './tutorial.js';
 import { calmRoad } from './traffic.js';
 import { parseTime } from './time.js';
+import { SoundEngine, SOUND_GROUPS } from './audio.js';
+import { CROSSING_ACTIVE } from './signals.js';
 
 const CHECK_EVERY_MS = 3000;
+
+// Houkačka Pozor před nezavřeným přejezdem se opakuje po této době (reálné milisekundy).
+const HORN_EVERY_MS = 5000;
 
 // Ovládací prvky hry; při pauze jsou zablokované, jen rychlost hry zůstává ovladatelná.
 const CONTROL_SELECTOR = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
@@ -27,11 +32,17 @@ function byId(id) {
   return document.getElementById(id);
 }
 
+// Souřadnice ve schématu (–40 až 1200) přepočte na střádání zvuku vlevo a vpravo.
+function panOf(x) {
+  return Math.max(-0.8, Math.min(0.8, (x - 580) / 620));
+}
+
 // Řadič: propojuje vstupy uživatele, model a pohled a řídí herní smyčku.
 export class Controller {
   constructor() {
     this.view = new View();
     this.achievements = new Achievements();
+    this.sound = new SoundEngine();
     this.countdown = null;
     this.daylight = null;
     this.weatherLayer = null;
@@ -44,12 +55,18 @@ export class Controller {
     this.lastTs = 0;
     this.lastCheck = 0;
     this.phaseKey = '';
+    this.lastLogCount = 0;
+    this.trainStates = {};
+    this.hornAt = {};
+
+    this.achievements.onUnlock = () => this.sound.chime();
   }
 
   init() {
     this.view.renderMenu(STATIONS);
     this.fillDayparts();
     this.fillWeather();
+    this.fillSoundOptions();
     this.achievements.renderList(byId('achList'), byId('achCount'));
 
     byId('startBtn').addEventListener('click', () => {
@@ -89,6 +106,45 @@ export class Controller {
     byId('weather').innerHTML = options.join('');
   }
 
+  // Nastavení zvuku: skupiny v menu, hlasitost a vypínač v záhlaví.
+  fillSoundOptions() {
+    const box = byId('soundOptions');
+    const volume = byId('volume');
+
+    box.innerHTML = SOUND_GROUPS.map((g) => {
+      const checked = this.sound.settings.groups[g.id] ? ' checked' : '';
+
+      return '<label><input type="checkbox" data-sound="' + g.id + '"' + checked + '> ' + g.label + '</label>';
+    }).join('');
+
+    box.addEventListener('change', (event) => {
+      const id = event.target.getAttribute('data-sound');
+
+      if (id) {
+        this.sound.setGroup(id, event.target.checked);
+      }
+    });
+
+    volume.value = Math.round(this.sound.settings.volume * 100);
+    volume.addEventListener('input', () => this.sound.setVolume(volume.value / 100));
+
+    byId('soundBtn').addEventListener('click', () => {
+      this.sound.setOn(!this.sound.settings.on);
+      this.updateSoundButton();
+    });
+
+    this.updateSoundButton();
+  }
+
+  updateSoundButton() {
+    const on = this.sound.settings.on;
+    const button = byId('soundBtn');
+
+    button.textContent = on ? '🔊' : '🔇';
+    button.classList.toggle('active', on);
+    button.title = on ? 'Zvuk zapnutý' : 'Zvuk vypnutý';
+  }
+
   readOptions() {
     return {
       stationId: this.view.selectedStationId(),
@@ -126,6 +182,10 @@ export class Controller {
     this.ui.speed = 1;
     this.ui.weatherOn = true;
     this.phaseKey = '';
+    this.lastLogCount = this.game.logs.length;
+    this.trainStates = {};
+    this.hornAt = {};
+    this.sound.unlock();
     this.view.showMenu(false);
     this.view.buildScene(this.game);
     this.view.buildPanel(this.game);
@@ -394,6 +454,79 @@ export class Controller {
     }
   }
 
+  /* ---------- Zvuky ---------- */
+
+  // Vlak stojí před přejezdem, který není zavřený (zastavuje 35 px před ním).
+  waitingAtCrossing(t) {
+    if (!t.route || !t.path || t.v > 0.05 || t.state === 'stopped' || t.state === 'done') {
+      return false;
+    }
+
+    return t.path.cross.some((c) => {
+      const crossing = this.game.crossings[c.id];
+
+      return crossing && crossing.state !== 'closed' && t.s > c.s - 60 && t.s < c.s - 20;
+    });
+  }
+
+  // Průměrná hlasitost hukotu podle rychlosti jedoucích vlaků (0–1).
+  rollingLevel() {
+    const total = this.game.trains.reduce((sum, t) => {
+      const moving = t.state !== 'waiting' && t.state !== 'done' && t.state !== 'stopped';
+
+      return moving ? sum + t.v : sum;
+    }, 0);
+
+    return Math.min(1, total / 12);
+  }
+
+  // Zvuky se odvozují ze změn stavu hry; model o nich nic neví.
+  updateSound(ts) {
+    const g = this.game;
+    const sound = this.sound;
+
+    sound.setActive(this.ui.speed !== 0 && !this.session.ended);
+
+    Object.keys(g.crossings).forEach((id) => {
+      const ringing = CROSSING_ACTIVE.includes(g.crossings[id].state);
+
+      sound.bell(id, ringing, panOf(GEO.cross[id]));
+    });
+
+    g.trains.forEach((t) => {
+      const previous = this.trainStates[t.no];
+
+      this.trainStates[t.no] = t.state;
+
+      if (t.path && previous === 'stopped' && t.state === 'departing') {
+        sound.whistle(panOf(posAt(t.path, Math.max(0, t.s)).x));
+      }
+
+      if (this.waitingAtCrossing(t) && ts - (this.hornAt[t.no] || -Infinity) > HORN_EVERY_MS) {
+        this.hornAt[t.no] = ts;
+        sound.horn(panOf(posAt(t.path, t.s).x));
+      }
+    });
+
+    const fresh = g.logs.length - this.lastLogCount;
+
+    for (let i = 0; i < fresh; i++) {
+      if (g.logs[i].msg.includes('\u2212')) {
+        sound.buzzer();
+        break;
+      }
+    }
+
+    this.lastLogCount = g.logs.length;
+
+    if (this.view.board.takeChanges() > 0) {
+      sound.flap();
+    }
+
+    sound.ambient(this.activeWeather());
+    sound.rolling(this.rollingLevel());
+  }
+
   /* ---------- Herní smyčka ---------- */
 
   frame(ts) {
@@ -413,6 +546,7 @@ export class Controller {
       this.updatePhase();
       this.updateWeatherButton();
       this.updateTutorial();
+      this.updateSound(ts);
       this.checkLive(ts);
     }
 
