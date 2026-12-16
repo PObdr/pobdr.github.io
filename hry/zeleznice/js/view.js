@@ -4,6 +4,7 @@ import {
   trackStart,
   trackEnd,
   stopX,
+  platformSpan,
   posAt,
   pathFrom,
   sideName,
@@ -48,7 +49,7 @@ function svgLine(x1, y1, x2, y2) {
   return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#9aa0a6" stroke-width="4" stroke-linecap="round"/>';
 }
 
-// Zamčený úsek: žlutý podklad pod kolejí.
+// Zamčený úsek: žlutý podklad pod koleí.
 function lockSegment(x1, y1, x2, y2) {
   return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#f1c40f" stroke-width="6" stroke-linecap="round" opacity="0.45"/>';
 }
@@ -192,11 +193,10 @@ export class View {
       parts.push(svgLine(a, y, b, y));
 
       if (t.platform) {
-        const px = stopX('E', t.row) - 10;
-        const pw = stopX('W', t.row) - stopX('E', t.row) + 20;
+        const span = platformSpan(t.row);
         const py = t.row < 0 ? y - 20 : y + 8;
 
-        parts.push('<rect x="' + px + '" y="' + py + '" width="' + pw + '" height="12" fill="#cfd8dc" opacity="0.8"/>');
+        parts.push('<rect x="' + span.from + '" y="' + py + '" width="' + (span.to - span.from) + '" height="12" fill="#cfd8dc" opacity="0.8"/>');
       }
 
       parts.push(trackLabel(t));
@@ -364,7 +364,7 @@ export class View {
     });
   }
 
-  // Přejezdy: závory, výstražné lampy, silniční vozidla a vykřičník u přejezdu s postavenou cestou.
+  // Přejezdy: závory, výstražné lampy, silniční vozidla a výkřičník u přejezdu s postavenou cestou.
   drawCrossings(game, out) {
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];

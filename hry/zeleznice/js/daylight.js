@@ -1,5 +1,5 @@
 import { GEO } from './config.js';
-import { posAt, rowY, stopX, entrySignal } from './geometry.js';
+import { posAt, rowY, stopX, platformSpan, entrySignal } from './geometry.js';
 import { darkness } from './daytime.js';
 import { brakeLightOffsets } from './vehicles.js';
 import {
@@ -104,11 +104,10 @@ export class DaylightLayer {
         return;
       }
 
-      const left = stopX('E', t.row) - 10;
-      const right = stopX('W', t.row) + 10;
+      const span = platformSpan(t.row);
       const y = rowY(t.row) + (t.row < 0 ? -14 : 14);
 
-      for (let x = left + 20; x < right; x += 90) {
+      for (let x = span.from + 20; x < span.to; x += 90) {
         out.push(glow(x, y, 20, 'glowWarm', dark * 0.8));
       }
     });
