@@ -16,8 +16,11 @@ const EARLY_WINDOW = 20 * 60;
 // Po této době čekání u uzavřeného přejezdu řidič vypne motor (herní sekundy).
 const ENGINE_OFF_AFTER = 40;
 
-const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu' };
-const APPROACH_WORDS = { W: 'západu', E: 'východu', N: 'severu' };
+// Křížení tratní se uvolní, až konec vlaku přejede jeho střed o tuto vzdálenost.
+const DIAMOND_CLEARANCE = 16;
+
+const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu', U: 'ze severu po druhé trati', D: 'z jihu po druhé trati' };
+const APPROACH_WORDS = { W: 'západu', E: 'východu', N: 'severu', U: 'severu po druhé trati', D: 'jihu po druhé trati' };
 
 // Vlak ze západu a severu zastaví u východního konce koleje, vlak z východu u západního. Odjíždí-li
 // opačným koncem, než přijel (např. ze západu na sever), musí couvat.
@@ -62,21 +65,28 @@ export class Game {
   // Vlak se objeví tak brzy, aby při včas postavené cestě dorazil na plánovanou kolej přesně podle
   // jízdního řádu. Doba jízdy se počítá simulací, včetně omezení 40 km/h přes výhybky.
   // Pole to je cílová strana vlaku (výchozí protilehlá); určuje, zda bude vlak couvat.
+  // Vlak druhé tratě (line) nemá kolej, jen průjezd přes křížení; jeho čas je čas průjezdu křížením.
   createTrain(d, rowByName) {
     const kind = KINDS[d.kind];
+    const line = Boolean(d.line);
     const arrT = parseTime(d.time);
     const vmax = Math.min(kind.kmh, GEO.lineKmh) * GEO.speedScale;
     const len = 24 + kind.cars * kind.carLen;
-    const planRow = rowByName[d.plan];
+    const planRow = line ? null : rowByName[d.plan];
     const to = d.to || opposite(d.side);
     const throughRun = this.simulateRun(d.side, 'through', planRow, vmax, len);
-    const lead = d.stop
-      ? this.simulateRun(d.side, 'enter', planRow, vmax, len)
-      : 130 * (GEO.vmax / vmax);
+    let lead = 130 * (GEO.vmax / vmax);
+
+    if (line) {
+      lead = Math.abs(GEO.y0 - GEO.lineEdge[d.side]) / vmax;
+    } else if (d.stop) {
+      lead = this.simulateRun(d.side, 'enter', planRow, vmax, len);
+    }
 
     return {
       no: d.no,
       kind: d.kind,
+      line: line,
       side: d.side,
       to: to,
       stop: d.stop,
@@ -104,8 +114,9 @@ export class Game {
   /* ---------- Rychlosti a doby jízdy ---------- */
 
   // Zóna snížené rychlosti 40 km/h: od vjezdového návěstidla (nebo od rozjezdu) do konce výhybek.
+  // Hlavní kolej a druhá trať (bez koleje) ji nemají.
   slowZone(row, mode, path, len) {
-    if (row === 0) {
+    if (row === 0 || row === null) {
       return null;
     }
 
@@ -171,8 +182,12 @@ export class Game {
     return track ? track.name : String(row);
   }
 
-  // Srozumitelný název zámku pro hlášení hráči: zhlaví, trať před návěstidlem nebo kolej.
+  // Srozumitelný název zámku pro hlášení hráči: křížení, zhlaví, trať před návěstidlem nebo kolej.
   lockName(resource) {
+    if (resource === 'X') {
+      return 'křížení tratní';
+    }
+
     if (resource.startsWith('Th')) {
       return 'zhlaví ' + sideName(resource.slice(2));
     }
@@ -216,6 +231,18 @@ export class Game {
 
   findBusy(train, resources) {
     return resources.find((r) => this.owner[r] && this.owner[r] !== train.no);
+  }
+
+  // Je-li ve stanici druhá trať a cesta vede přes křížení, přidá zámek X (a jeho uvolnění po
+  // průjezdu konce vlaku). Zamyká se tak, aby cesta po hlavní koleji a cesta po druhé trati nikdy
+  // neprávala přes křížení najednou.
+  withDiamond(path, locks, releases) {
+    if (!this.st.line || !path.diamond.length || locks.includes('X')) {
+      return;
+    }
+
+    locks.push('X');
+    releases.push({ res: 'X', s: path.diamond[0].s + DIAMOND_CLEARANCE });
   }
 
   /* ---------- Stavění cest ---------- */
@@ -282,19 +309,21 @@ export class Game {
       }
     }
 
-    const busy = this.findBusy(t, locks);
-
-    if (busy) {
-      this.notice = 'Cestu nelze postavit, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
-      return false;
-    }
-
     const path = buildPath(side, mode, row, t.len, out, t.stop);
     const releases = [{ res: 'Th' + side, s: path.marks.thIn }];
 
     if (mode === 'through') {
       releases.push({ res: 'T' + row, s: path.marks.trkOut });
       releases.push({ res: 'Th' + out, s: path.marks.thOut });
+    }
+
+    this.withDiamond(path, locks, releases);
+
+    const busy = this.findBusy(t, locks);
+
+    if (busy) {
+      this.notice = 'Cestu nelze postavit, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
+      return false;
     }
 
     // Odbočení z hlavní koleje: od vjezdového návěstidla nejvýše 40 km/h (D1 čl. 125 a 128).
@@ -323,6 +352,46 @@ export class Game {
     if (!t.stop) {
       this.checkThroughRules(t, row);
     }
+
+    return true;
+  }
+
+  // Cesta vlaku po druhé trati: jen přes křížení s hlavní kolejí. Zamkne křížení a trať na
+  // protilehlé straně, takže se po jedné trati nemůže potkat dvojice vlaků.
+  setLineRoute(side) {
+    const t = this.findEntering(side);
+
+    if (!t) {
+      this.notice = 'Pro vjezd ' + ENTRY_WORDS[side] + ' není v nejbližších ' + EARLY_WINDOW / 60 + ' minutách naplánován žádný vlak.';
+      return false;
+    }
+
+    const out = t.to;
+    const locks = ['X', 'Line' + out];
+    const busy = this.findBusy(t, locks);
+
+    if (busy) {
+      this.notice = 'Cestu nelze postavit, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
+      return false;
+    }
+
+    const path = buildPath(side, 'through', null, t.len, out, false);
+
+    t.path = path;
+    t.row = null;
+    t.route = {
+      mode: 'through',
+      row: null,
+      path: path,
+      exitSide: out,
+      locks: locks,
+      releases: [{ res: 'X', s: path.diamond[0].s + DIAMOND_CLEARANCE }],
+      slow: null
+    };
+    this.lock(t, locks);
+
+    this.notice = '';
+    this.log('Postavena cesta' + (t.state === 'waiting' ? ' předem' : '') + ' pro ' + t.no + ' po druhé trati přes křížení.');
 
     return true;
   }
@@ -377,14 +446,20 @@ export class Game {
     // Vlak odjíždí na svou cílovou stranu; odjíždí-li opačným koncem koleje, než přijel, couvá.
     const out = t.to;
     const locks = ['Th' + out, 'Line' + out];
+    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', row, t.len, out, t.stop);
+    const releases = [
+      { res: 'T' + row, s: path.marks.trkOut },
+      { res: 'Th' + out, s: path.marks.thOut }
+    ];
+
+    this.withDiamond(path, locks, releases);
+
     const busy = this.findBusy(t, locks);
 
     if (busy) {
       this.notice = 'Odjezd nelze, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
       return false;
     }
-
-    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', row, t.len, out, t.stop);
 
     // Odjezd z jiné než hlavní koleje: do poslední výhybky nejvýše 40 km/h (D1 čl. 126).
     const slow = this.slowZone(row, 'depart', path, t.len);
@@ -400,10 +475,7 @@ export class Game {
       exitSide: out,
       locks: locks,
       slow: slow,
-      releases: [
-        { res: 'T' + row, s: path.marks.trkOut },
-        { res: 'Th' + out, s: path.marks.thOut }
-      ]
+      releases: releases
     };
 
     this.lock(t, locks);
@@ -419,18 +491,27 @@ export class Game {
   // Dráha se shoduje až po konec koleje, proto zůstává poloha vlaku s beze změny.
   extendToThrough(t) {
     const out = t.to;
+    const route = t.route;
     const exitLocks = ['Th' + out, 'Line' + out];
-    const busy = this.findBusy(t, exitLocks);
+    const path = buildPath(t.side, 'through', t.row, t.len, out);
+    const newReleases = [
+      { res: 'T' + t.row, s: path.marks.trkOut },
+      { res: 'Th' + out, s: path.marks.thOut }
+    ];
+    const locks = route.locks.concat(exitLocks.filter((r) => !route.locks.includes(r)));
+
+    this.withDiamond(path, locks, newReleases);
+
+    const busy = this.findBusy(t, locks);
 
     if (busy) {
       this.notice = 'Odjezd nelze, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
       return false;
     }
 
-    const path = buildPath(t.side, 'through', t.row, t.len, out);
-    const route = t.route;
     const checked = route.slow ? route.slow.checked : false;
     const zone = this.slowZone(t.row, 'through', path, t.len);
+    const added = locks.filter((r) => !route.locks.includes(r));
 
     if (zone && checked) {
       zone.checked = true;
@@ -440,18 +521,15 @@ export class Game {
     route.mode = 'through';
     route.path = path;
     route.exitSide = out;
-    route.locks.push(...exitLocks);
-    route.releases.push(
-      { res: 'T' + t.row, s: path.marks.trkOut },
-      { res: 'Th' + out, s: path.marks.thOut }
-    );
+    route.locks = locks;
+    route.releases.push(...newReleases);
     route.slow = zone;
 
     if (t.state === 'entering') {
       t.state = 'running';
     }
 
-    this.lock(t, exitLocks);
+    this.lock(t, added);
     this.notice = '';
     this.log('Postavena odjezdová cesta pro ' + t.no + ', vlak projede bez zastavení.');
 

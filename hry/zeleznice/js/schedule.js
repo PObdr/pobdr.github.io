@@ -8,8 +8,16 @@ const DEFAULT_PROFILE = { intensity: 1, numbers: { Os: 7100, Sp: 2000, R: 700, E
 const PROFILES = {
   lipova: { intensity: 0.75, numbers: { Os: 4500, Sp: 1700, R: 640, Ex: 550, Nex: 51100 } },
   stredov: { intensity: 1, numbers: { Os: 5100, Sp: 1800, R: 645, Ex: 530, Nex: 52200 } },
-  uzlov: { intensity: 1.4, numbers: { Os: 6100, Sp: 1900, R: 650, Ex: 560, Nex: 61500 } }
+  uzlov: { intensity: 1.4, numbers: { Os: 6100, Sp: 1900, R: 650, Ex: 560, Nex: 61500 } },
+  krizov: { intensity: 0.9, numbers: { Os: 8100, Sp: 2100, R: 800, Ex: 800, Nex: 80300 } }
 };
+
+// Vlaky druhé tratě mají čísla posunutá o tuto hodnotu, aby se nepletly s vlaky hlavní tratě.
+const LINE_NUMBER_SHIFT = 1000;
+
+// Kolem průjezdu vlaku druhé tratě křížením nemůže jet další vlak druhé tratě (minuty před a po).
+const LINE_GAP_BEFORE = 3;
+const LINE_GAP_AFTER = 3;
 
 function mulberry32(seed) {
   let a = seed;
@@ -54,14 +62,17 @@ function vmaxOf(kind) {
 
 // Generátor jízdního řádu: hustota provozu se řídí hodinou dne a vlaky se nesmějí
 // potkat na stejné koleji ani na stejném úseku trati. Všechny časy jsou v minutách.
+// Stanice s druhou traí (station.line) dostane navíc průjezdy vlaků po druhé trati.
 export class ScheduleGenerator {
   constructor(station, seed) {
     this.station = station;
     this.profile = PROFILES[station.id] || DEFAULT_PROFILE;
     this.rng = mulberry32(seed);
-    this.counters = { Os: 0, Sp: 0, R: 0, Ex: 0, Nex: 0 };
+    this.counters = { Os: 0, Sp: 0, R: 0, Ex: 0, Nex: 0, line: 0 };
     this.lineBusy = { W: [], E: [] };
     this.trackBusy = {};
+    this.secondLineBusy = [];
+    this.keys = station.line ? ['pair', 'fast', 'freight', 'line'] : ['pair', 'fast', 'freight'];
     this.next = null;
   }
 
@@ -72,13 +83,13 @@ export class ScheduleGenerator {
       this.next = {
         pair: from + Math.round(this.rng() * 6),
         fast: from + 6 + Math.round(this.rng() * 10),
-        freight: from + 2 + Math.round(this.rng() * 20)
+        freight: from + 2 + Math.round(this.rng() * 20),
+        line: from + 3 + Math.round(this.rng() * 8)
       };
     }
 
     while (true) {
-      const keys = ['pair', 'fast', 'freight'];
-      const key = keys.reduce((a, b) => (this.next[a] <= this.next[b] ? a : b));
+      const key = this.keys.reduce((a, b) => (this.next[a] <= this.next[b] ? a : b));
       const t = this.next[key];
 
       if (t >= to) {
@@ -103,6 +114,8 @@ export class ScheduleGenerator {
       period = clamp(60 / Math.max(0.9, 1.3 * passengerFactor(sec) * f), 14, 70);
     } else if (key === 'fast') {
       period = clamp(60 / Math.max(0.5, passengerFactor(sec) * f), 15, 100);
+    } else if (key === 'line') {
+      period = clamp(60 / Math.max(0.8, 1.2 * passengerFactor(sec) * f), 10, 50);
     } else {
       period = clamp(60 / Math.max(0.7, 1.1 * freightFactor(sec) * f), 14, 80);
     }
@@ -118,6 +131,8 @@ export class ScheduleGenerator {
     Object.keys(this.trackBusy).forEach((row) => {
       this.trackBusy[row] = this.trackBusy[row].filter((item) => item.to > from - 10);
     });
+
+    this.secondLineBusy = this.secondLineBusy.filter((item) => item.to > from - 10);
   }
 
   rowsFor(kind) {
@@ -235,6 +250,44 @@ export class ScheduleGenerator {
 
   freightEvent(t) {
     return this.single('Nex', this.rng() < 0.5 ? 'W' : 'E', t, 0);
+  }
+
+  // Vlak druhé tratě: náhodný směr, druh osobní, rychlík nebo nákladní; vlaky druhé tratě se
+  // nesmějí potkat ani sledovat tak těsně, aby se kryly na křížení.
+  lineEvent(t) {
+    const r = this.rng();
+    const kind = r < 0.25 ? 'Nex' : (r < 0.4 ? 'R' : 'Os');
+    const side = this.rng() < 0.5 ? 'U' : 'D';
+
+    for (let shift = 0; shift <= 10; shift++) {
+      const at = t + shift;
+
+      if (!overlaps(this.secondLineBusy, at - LINE_GAP_BEFORE, at + LINE_GAP_AFTER)) {
+        this.secondLineBusy.push({ from: at - LINE_GAP_BEFORE, to: at + LINE_GAP_AFTER });
+
+        return [this.makeLineDef(kind, side, at)];
+      }
+    }
+
+    return [];
+  }
+
+  makeLineDef(kind, side, at) {
+    this.counters.line += 1;
+
+    const no = this.profile.numbers[kind] + LINE_NUMBER_SHIFT + this.counters.line * 2 - (side === 'U' ? 1 : 0);
+
+    return {
+      no: kind + ' ' + no,
+      kind: kind,
+      side: side,
+      to: opposite(side),
+      time: fmt(at),
+      dwell: 0,
+      stop: false,
+      plan: 'B',
+      line: true
+    };
   }
 
   single(kind, side, t, dwell) {
