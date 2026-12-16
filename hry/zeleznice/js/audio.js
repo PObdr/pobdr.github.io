@@ -22,11 +22,11 @@ const AMBIENT = {
   fog: { type: 'lowpass', freq: 240, gain: 0.05 }
 };
 
-// Pragotron: každá změna na tabuli zazní jako řada rychlých cvakání za sebou (nejméně čtyři, někdy až
+// Pragotron: každá změna na tabuli zazní jako řada cvakání za sebou (nejméně čtyři, někdy až
 // šest), aby to znělo jako překlápění lístků, a ne jedno klapnutí. Další řada začne až po doznění té první.
 const FLAP_CLICKS = 4;
 const FLAP_EXTRA_CLICKS = 2;
-const FLAP_SPACING = 0.06;
+const FLAP_SPACING = 0.12;
 
 // Přejezdový zvonek podle změření nahrávky českého přejezdu (Budyně nad Ohří, duben 2026): údery
 // ve stejném odstupu 0,5 s bez pauzy, každý úder má tři složky. Hlavní tón je kolem 1588 Hz, další
