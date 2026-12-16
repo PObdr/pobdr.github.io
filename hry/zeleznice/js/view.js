@@ -141,13 +141,17 @@ function recordsTable(game) {
   return '<table><thead><tr><th>Vlak</th><th>Zpoždění</th><th>Body</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
-// Řádek o čekání aut se zobrazí jen u stanic, které mají přejezd.
+// Čekání aut na přejezdech se zobrazí jen u stanic s přejezdem: celkem a z toho zbytečné,
+// které se jako jediné odpočítává z bodů (auta čekat musí, když vlak jede nebo se blíží).
 function roadWaitLine(game) {
   if (!Object.keys(game.crossings).length) {
     return '';
   }
 
-  return '<p>Čekání aut na přejezdech: ' + Math.round(game.roadWait / 60) + ' auto-minut.</p>';
+  const total = Math.round(game.roadWaitTotal / 60);
+  const needless = Math.round(game.roadWait / 60);
+
+  return '<p>Čekání aut na přejezdech: ' + total + ' auto-minut, z toho zbytečné: ' + needless + ' (odpočítává se z bodů).</p>';
 }
 
 // Pohled: vykresluje stav modelu do SVG a ovládacího panelu.
