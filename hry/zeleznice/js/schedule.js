@@ -62,7 +62,7 @@ function vmaxOf(kind) {
 
 // Generátor jízdního řádu: hustota provozu se řídí hodinou dne a vlaky se nesmějí
 // potkat na stejné koleji ani na stejném úseku trati. Všechny časy jsou v minutách.
-// Stanice s druhou traí (station.line) dostane navíc průjezdy vlaků po druhé trati.
+// Stanice s druhou tratí (station.line) dostane navíc průjezdy vlaků po druhé trati.
 export class ScheduleGenerator {
   constructor(station, seed) {
     this.station = station;

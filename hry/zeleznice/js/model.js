@@ -16,7 +16,7 @@ const EARLY_WINDOW = 20 * 60;
 // Po této době čekání u uzavřeného přejezdu řidič vypne motor (herní sekundy).
 const ENGINE_OFF_AFTER = 40;
 
-// Křížení tratní se uvolní, až konec vlaku přejede jeho střed o tuto vzdálenost.
+// Křížení tratí se uvolní, až konec vlaku přejede jeho střed o tuto vzdálenost.
 const DIAMOND_CLEARANCE = 16;
 
 const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu', U: 'ze severu po druhé trati', D: 'z jihu po druhé trati' };
@@ -185,7 +185,7 @@ export class Game {
   // Srozumitelný název zámku pro hlášení hráči: křížení, zhlaví, trať před návěstidlem nebo kolej.
   lockName(resource) {
     if (resource === 'X') {
-      return 'křížení tratní';
+      return 'křížení tratí';
     }
 
     if (resource.startsWith('Th')) {
@@ -235,7 +235,7 @@ export class Game {
 
   // Je-li ve stanici druhá trať a cesta vede přes křížení, přidá zámek X (a jeho uvolnění po
   // průjezdu konce vlaku). Zamyká se tak, aby cesta po hlavní koleji a cesta po druhé trati nikdy
-  // neprávala přes křížení najednou.
+  // neprobíhaly přes křížení najednou.
   withDiamond(path, locks, releases) {
     if (!this.st.line || !path.diamond.length || locks.includes('X')) {
       return;
