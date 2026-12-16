@@ -133,7 +133,7 @@ export const STATIONS = [
   {
     id: 'krizov',
     name: 'Křížov',
-    description: 'Dvě tratní – hlavní Z–V se stanicí a druhá S–J, která hlavní kolej kříží v úrovni na východním zhlaví. Křížení smi obsadit jen jedna cesta.',
+    description: 'Dvě tratní – hlavní Z–V se stanicí a druhá S–J, která hlavní kolej kříží v úrovni na východním zhlaví. Křížení smí v jednu chvíli obsadit jen jedna cesta.',
     start: '08:00',
     crossings: [],
     line: true,
