@@ -28,14 +28,22 @@ const FLAP_CLICKS = 4;
 const FLAP_EXTRA_CLICKS = 2;
 const FLAP_SPACING = 0.06;
 
-// Elektronický přejezdový zvonek: souvislé údery bez pauzy střídající dvě výšky tónu.
-const BELL_PERIOD = 0.22;
-const BELL_PITCHES = [1430, 1180];
-const BELL_LOOKAHEAD = 0.4;
+// Přejezdový zvonek podle změření nahrávky českého přejezdu (Budyně nad Ohří, duben 2026): údery
+// ve stejném odstupu 0,5 s bez pauzy, každý úder má tři složky. Hlavní tón je kolem 1588 Hz, další
+// dvě složky jsou kolem 2403 Hz a 898 Hz (hodnoty jsou z frekvenční analýzy nahrávky). Hlasitosti
+// složek odpovídají poměru jejich amplitud v nahrávce.
+const BELL_PERIOD = 0.5;
+const BELL_PARTIALS = [
+  { freq: 1588, peak: 0.045 },
+  { freq: 2403, peak: 0.02 },
+  { freq: 898, peak: 0.01 }
+];
+const BELL_STRIKE_LENGTH = 0.45;
+const BELL_LOOKAHEAD = 0.6;
 const BELL_TICK_MS = 150;
 
 // Lokomotivní houkačka i píšťala jsou dvoutoné: hluboký tón 370 Hz a vysoký 660 Hz, které znějí spolu.
-// Evropské houkačky se ladiť do rozsahu 311 až 660 Hz (norma s tolerancem ±20 Hz); 370 Hz je hluboký tón
+// Evropské houkačky se ladí do rozsahu 311 až 660 Hz (norma s tolerancem ±20 Hz); 370 Hz je hluboký tón
 // podle UIC 644. Pilový průběh se zamčeným filtrem dává trubkový, bohatý zvuk s harmonickými.
 const HORN_TONES = [370, 660];
 const HORN_PEAKS = [0.075, 0.06];
@@ -247,7 +255,7 @@ export class SoundEngine {
 
   // Údery se naplánují kousek dopředu na audio hodinách, aby zněly pravidelně bez ohledu na snímkování.
   startBell(pan) {
-    const bell = { pan: pan, next: this.ctx.currentTime + 0.02, beat: 0, timer: null };
+    const bell = { pan: pan, next: this.ctx.currentTime + 0.02, timer: null };
 
     this.scheduleBell(bell);
     bell.timer = setInterval(() => this.scheduleBell(bell), BELL_TICK_MS);
@@ -255,22 +263,31 @@ export class SoundEngine {
     return bell;
   }
 
+  // Jeden úder zvonku: tři složky o různých výškách a hlasitostech, které spolu rychle zaniknou.
   scheduleBell(bell) {
     const horizon = this.ctx.currentTime + BELL_LOOKAHEAD;
 
     while (bell.next < horizon) {
-      const freq = BELL_PITCHES[bell.beat % BELL_PITCHES.length];
+      BELL_PARTIALS.forEach((partial) => {
+        this.tone({
+          freq: partial.freq,
+          type: 'sine',
+          start: bell.next,
+          dur: BELL_STRIKE_LENGTH,
+          peak: partial.peak,
+          pan: bell.pan,
+          attack: 0.008,
+          release: BELL_STRIKE_LENGTH - 0.02
+        });
+      });
 
-      this.tone({ freq: freq, type: 'sine', start: bell.next, dur: 0.26, peak: 0.045, pan: bell.pan, attack: 0.003, release: 0.24 });
-      this.tone({ freq: freq * 2.4, type: 'sine', start: bell.next, dur: 0.12, peak: 0.015, pan: bell.pan, attack: 0.003, release: 0.1 });
       bell.next += BELL_PERIOD;
-      bell.beat += 1;
     }
   }
 
   /* ---------- Houkačka a píšťalka ---------- */
 
-  // Dvoutoná znìlka: všechny tóny spolu s vlastní hlasitostí, pilový průběh se zamčeným filtrem.
+  // Dvoutoná znělka: všechny tóny spolu s vlastní hlasitostí, pilový průběh se zamčeným filtrem.
   chord(tones, peaks, options) {
     tones.forEach((freq, i) => {
       this.tone({
