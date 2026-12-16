@@ -33,6 +33,10 @@ const DAYPART_ICONS = {
 
 const WEATHER_ICONS = { clear: 'sun', rain: 'rain', snow: 'snow', fog: 'fog', random: 'dice' };
 
+// Skupiny, jejichž výběr samostatně dokončí krok a rovnou posune dál. Krok s více skupinami
+// (denní doba a počasí) se takto neposouvá a pokračuje se tlačítkem.
+const ADVANCING_GROUPS = ['difficulty', 'station', 'mode'];
+
 // Panely vedle průvodce: název panelu a prvek v index.html.
 const PANELS = {
   sound: { title: 'Zvuky', element: 'panelSound' },
@@ -92,9 +96,9 @@ function splitLabel(label) {
 }
 
 // Průvodce začátkem hry: obtížnost, stanice, režim a nakonec denní doba s počasím. Výběr se dělá
-// kliknutím na dlaždici; volba obtížnosti rovnou posune dál. Má-li obtížnost jedinou stanici,
-// vybere se sáma a krok se přeskočí. Na prvním kroku jsou ikonová tlačítka, která místo průvodce
-// otevřou panel (zvuky, úspěchy, nápověda); tlačítko Zpět panel zavře.
+// kliknutím na dlaždici; obtížnost, stanice i režim po kliknutí rovnou posunou dál, poslední krok
+// (dvě skupiny) ne. Má-li obtížnost jedinou stanici, vybere se sáma a krok se přeskočí. Na prvním
+// kroku jsou ikonová tlačítka, která místo průvodce otevřou panel (zvuky, úspěchy, nápověda).
 export class Menu {
   constructor(config) {
     this.stations = config.stations;
@@ -201,6 +205,12 @@ export class Menu {
       return;
     }
 
+    if (ADVANCING_GROUPS.includes(group)) {
+      this.go(this.state.step + 1);
+
+      return;
+    }
+
     this.render();
   }
 
@@ -266,12 +276,21 @@ export class Menu {
     this.showPanels(panel);
     this.back.hidden = !panel && step === 0;
     this.back.textContent = panel ? 'Zpět do menu' : 'Zpět';
-    this.next.hidden = Boolean(panel) || step === 0;
-    this.next.textContent = last ? 'Zahájit směnu' : 'Další';
+    this.next.hidden = Boolean(panel) || step < BASE_STEPS.length - 1;
+    this.next.textContent = 'Zahájit směnu';
     this.next.classList.toggle('primary', last);
     this.extras.hidden = step !== 0 || Boolean(panel);
-    this.hint.textContent = !panel && step === 0 ? 'Vyber obtížnost.' : '';
+    this.hint.textContent = this.hintText();
     this.updateAchievementButton();
+  }
+
+  // Nápověda u tlačítek: každý krok, který se po kliknutí posune sám, to říká.
+  hintText() {
+    if (this.state.panel) {
+      return '';
+    }
+
+    return ['Vyber obtížnost.', 'Vyber stanici.', 'Vyber režim.', ''][this.state.step];
   }
 
   stepDifficulty() {
