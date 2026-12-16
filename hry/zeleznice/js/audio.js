@@ -30,7 +30,7 @@ const FLAP_SPACING = 0.06;
 
 // Přejezdový zvonek podle změření nahrávky českého přejezdu (Budyně nad Ohří, duben 2026): údery
 // ve stejném odstupu 0,5 s bez pauzy, každý úder má tři složky. Hlavní tón je kolem 1588 Hz, další
-// dvě složky jsou kolem 2403 Hz a 898 Hz (hodnoty jsou z frekvenční analýzy nahrávky). Hlasitosti
+// dvě složky jsou kolem 2403 Hz a 898 Hz (hodnoty jsou z frekvenční analýzy nahrávky). Hlasitosti
 // složek odpovídají poměru jejich amplitud v nahrávce.
 const BELL_PERIOD = 0.5;
 const BELL_PARTIALS = [
@@ -42,16 +42,22 @@ const BELL_STRIKE_LENGTH = 0.45;
 const BELL_LOOKAHEAD = 0.6;
 const BELL_TICK_MS = 150;
 
-// Lokomotivní houkačka i píšťala jsou dvoutoné: hluboký tón 370 Hz a vysoký 660 Hz, které znějí spolu.
+// Lokomotivní houkačka (návěst Pozor) je dvoutoná: hluboký tón 370 Hz a vysoký 660 Hz, které znějí spolu.
 // Evropské houkačky se ladí do rozsahu 311 až 660 Hz (norma s tolerancem ±20 Hz); 370 Hz je hluboký tón
 // podle UIC 644. Pilový průběh se zamčeným filtrem dává trubkový, bohatý zvuk s harmonickými.
 const HORN_TONES = [370, 660];
 const HORN_PEAKS = [0.075, 0.06];
 const HORN_LOWPASS = 2600;
 
-// Píšťalka má stejné dva tóny, ale zní kratší: jeden krátký a jeden dlouhý zvuk.
-const WHISTLE_TONES = HORN_TONES;
-const WHISTLE_PEAKS = [0.06, 0.05];
+// Ruční trylková píšťalka průvodčího (kuličková, např. Acme Thunderer, kávaná výška kolem 3500 Hz).
+// Kulička v píšťale způsobuje rychlé kolísaní výšky i hlasitosti (trylek), k tomu přidáváme tichý
+// šum od proudění vzduchu.
+const WHISTLE_FREQ = 3500;
+const WHISTLE_PEAK = 0.08;
+const WHISTLE_TRILL_HZ = 28;
+const WHISTLE_PITCH_DEPTH = 140;
+const WHISTLE_LOUDNESS_DEPTH = 0.03;
+const WHISTLE_BREATH_PEAK = 0.02;
 
 // Hukot jízdy se zapne, když úroveň vlaků přesáhne první hodnotu, a vypne, když klesne pod druhou.
 const ROLL_ON_LEVEL = 0.04;
@@ -287,33 +293,88 @@ export class SoundEngine {
 
   /* ---------- Houkačka a píšťalka ---------- */
 
-  // Dvoutoná znělka: všechny tóny spolu s vlastní hlasitostí, pilový průběh se zamčeným filtrem.
-  chord(tones, peaks, options) {
-    tones.forEach((freq, i) => {
-      this.tone({
-        freq: freq,
-        type: 'sawtooth',
-        start: options.start,
-        dur: options.dur,
-        peak: peaks[i],
-        pan: options.pan,
-        attack: options.attack,
-        release: options.release,
-        lowpass: HORN_LOWPASS
-      });
-    });
-  }
-
   // Navěst Pozor: jeden dlouhý zvuk dvoutoné lokomotivní houkačky, nejméně dvě sekundy.
   horn(pan) {
     if (!this.audible('horn')) {
       return;
     }
 
-    this.chord(HORN_TONES, HORN_PEAKS, { start: this.ctx.currentTime, dur: 2.2, pan: pan, attack: 0.08, release: 0.25 });
+    const start = this.ctx.currentTime;
+
+    HORN_TONES.forEach((freq, i) => {
+      this.tone({
+        freq: freq,
+        type: 'sawtooth',
+        start: start,
+        dur: 2.2,
+        peak: HORN_PEAKS[i],
+        pan: pan,
+        attack: 0.08,
+        release: 0.25,
+        lowpass: HORN_LOWPASS
+      });
+    });
   }
 
-  // Píšťalka, když je vlak připraven k odjezdu: jeden krátký a jeden dlouhý zvuk (výzva k pohotovosti).
+  // Jeden zvuk ruční trylkové píšťaly: základní tón, jehož výška i hlasitost rychle kolísá (kulička),
+  // a tichý šum proudění vzduchu.
+  whistleBlast(start, dur, pan) {
+    const ctx = this.ctx;
+    const end = start + dur;
+    const osc = ctx.createOscillator();
+    const trill = ctx.createOscillator();
+    const pitchDepth = ctx.createGain();
+    const loudnessDepth = ctx.createGain();
+    const gain = ctx.createGain();
+    const out = this.route(pan);
+
+    osc.type = 'sine';
+    osc.frequency.value = WHISTLE_FREQ;
+    trill.frequency.value = WHISTLE_TRILL_HZ;
+    pitchDepth.gain.value = WHISTLE_PITCH_DEPTH;
+    loudnessDepth.gain.value = WHISTLE_LOUDNESS_DEPTH;
+    trill.connect(pitchDepth);
+    pitchDepth.connect(osc.frequency);
+    trill.connect(loudnessDepth);
+    loudnessDepth.connect(gain.gain);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(WHISTLE_PEAK, start + 0.03);
+    gain.gain.setValueAtTime(WHISTLE_PEAK, Math.max(start + 0.03, end - 0.06));
+    gain.gain.linearRampToValueAtTime(0.0001, end);
+
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(start);
+    trill.start(start);
+    osc.stop(end + 0.05);
+    trill.stop(end + 0.05);
+
+    this.whistleBreath(start, dur, out);
+  }
+
+  // Tichý šum kolem výšky píšťaly, který dává zvuku „vzduch“.
+  whistleBreath(start, dur, out) {
+    const source = this.ctx.createBufferSource();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    const end = start + dur;
+
+    source.buffer = this.noise;
+    filter.type = 'bandpass';
+    filter.frequency.value = WHISTLE_FREQ;
+    filter.Q.value = 2;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(WHISTLE_BREATH_PEAK, start + 0.03);
+    gain.gain.setValueAtTime(WHISTLE_BREATH_PEAK, Math.max(start + 0.03, end - 0.06));
+    gain.gain.linearRampToValueAtTime(0.0001, end);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    source.start(start, Math.random() * 1.5, dur + 0.05);
+  }
+
+  // Výzva k pohotovosti (D1 čl. 311): jeden krátký a jeden dlouhý zvuk píšťalky.
   whistle(pan) {
     if (!this.audible('whistle')) {
       return;
@@ -321,8 +382,8 @@ export class SoundEngine {
 
     const start = this.ctx.currentTime;
 
-    this.chord(WHISTLE_TONES, WHISTLE_PEAKS, { start: start, dur: 0.35, pan: pan, attack: 0.03, release: 0.08 });
-    this.chord(WHISTLE_TONES, WHISTLE_PEAKS, { start: start + 0.75, dur: 1, pan: pan, attack: 0.03, release: 0.12 });
+    this.whistleBlast(start, 0.3, pan);
+    this.whistleBlast(start + 0.7, 1, pan);
   }
 
   /* ---------- Tabule, pokuty, úspěchy ---------- */
