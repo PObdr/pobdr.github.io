@@ -1,5 +1,5 @@
 import { GEO } from './config.js';
-import { posAt } from './geometry.js';
+import { posAt, isLineSide } from './geometry.js';
 import { STATIONS } from './stations.js';
 import { Game } from './model.js';
 import { EndlessGame } from './session.js';
@@ -328,7 +328,15 @@ export class Controller {
 
   /* ---------- Akce uživatele ---------- */
 
+  // Vlak druhé tratě nemá kolej, takže se jeho cesta postaví hned po výběru návěstidla.
   selectSide(side) {
+    if (isLineSide(side)) {
+      this.ui.selectedSide = null;
+      this.game.setLineRoute(side);
+
+      return;
+    }
+
     this.ui.selectedSide = this.ui.selectedSide === side ? null : side;
     this.game.notice = this.ui.selectedSide ? 'Vyberte kolej pro vjezd.' : '';
   }

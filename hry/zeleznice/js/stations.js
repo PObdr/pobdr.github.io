@@ -129,5 +129,39 @@ export const STATIONS = [
       { no: 'Os 5919', kind: 'Os', side: 'E', to: 'W', time: '08:45', dwell: 2, stop: true, plan: '2' },
       { no: 'Nex 52302', kind: 'Nex', side: 'W', to: 'E', time: '08:49', dwell: 0, stop: false, plan: '1' }
     ]
+  },
+  {
+    id: 'krizov',
+    name: 'Křížov',
+    description: 'Dvě tratní – hlavní Z–V se stanicí a druhá S–J, která hlavní kolej kříží v úrovni na východním zhlaví. Křížení smi obsadit jen jedna cesta.',
+    start: '08:00',
+    crossings: [],
+    line: true,
+    tracks: [
+      { row: -1, name: '4', platform: false },
+      { row: 0, name: '1', platform: true },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 8101', kind: 'Os', side: 'W', time: '08:04', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 8102', kind: 'Os', side: 'E', time: '08:06', dwell: 2, stop: true, plan: '3' },
+      { no: 'Os 9101', kind: 'Os', side: 'U', time: '08:09', dwell: 0, stop: false, plan: 'B', line: true },
+      { no: 'Nex 80301', kind: 'Nex', side: 'W', time: '08:11', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 8103', kind: 'Os', side: 'E', time: '08:13', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 9102', kind: 'Os', side: 'D', time: '08:15', dwell: 0, stop: false, plan: 'B', line: true },
+      { no: 'R 801', kind: 'R', side: 'W', time: '08:17', dwell: 1, stop: true, plan: '1' },
+      { no: 'Sp 2101', kind: 'Sp', side: 'E', time: '08:20', dwell: 1, stop: true, plan: '3' },
+      { no: 'Nex 90301', kind: 'Nex', side: 'U', time: '08:22', dwell: 0, stop: false, plan: 'B', line: true },
+      { no: 'Os 8104', kind: 'Os', side: 'W', time: '08:24', dwell: 2, stop: true, plan: '2' },
+      { no: 'Ex 801', kind: 'Ex', side: 'E', time: '08:26', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 9103', kind: 'Os', side: 'U', time: '08:28', dwell: 0, stop: false, plan: 'B', line: true },
+      { no: 'Os 8105', kind: 'Os', side: 'E', time: '08:30', dwell: 2, stop: true, plan: '3' },
+      { no: 'R 9201', kind: 'R', side: 'D', time: '08:32', dwell: 0, stop: false, plan: 'B', line: true },
+      { no: 'Nex 80302', kind: 'Nex', side: 'W', time: '08:34', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 8106', kind: 'Os', side: 'W', time: '08:36', dwell: 2, stop: true, plan: '2' },
+      { no: 'Sp 9301', kind: 'Sp', side: 'D', time: '08:38', dwell: 0, stop: false, plan: 'B', line: true },
+      { no: 'Ex 802', kind: 'Ex', side: 'E', time: '08:41', dwell: 0, stop: false, plan: '1' }
+    ]
   }
 ];
