@@ -44,7 +44,10 @@ export class Game {
     this.vehicles = [];
     this.logs = [];
     this.records = [];
+
+    // Zbytečné čekání aut (rozhoduje o bodech) a čekání celkem, v auto-sekundách.
     this.roadWait = 0;
+    this.roadWaitTotal = 0;
     this.finished = false;
     this.notice = '';
     this.trains = station.trains.map((d) => this.createTrain(d, rowByName));
@@ -567,6 +570,18 @@ export class Game {
     });
   }
 
+  // Čekání auta se počítá vždy do celku, ale do bodů jen tehdy, je-li zbytečné. Auta čekat musí, když
+  // přes přejezd jede nebo se blíží vlak s postavenou cestou, a po dobu otevírání závor.
+  countRoadWait(v, dt) {
+    this.roadWaitTotal += dt;
+
+    if (this.crossings[v.cx].state === 'opening' || this.crossingBusy(v.cx)) {
+      return;
+    }
+
+    this.roadWait += dt;
+  }
+
   // Vozidlo s vypnutým motorem nastartuje až po otevření závor, s malým zpožděním.
   stepStoppedEngine(v, crossing, dt) {
     if (crossing.state === 'open') {
@@ -590,7 +605,7 @@ export class Game {
         this.stepStoppedEngine(v, crossing, dt);
 
         if (onRoad) {
-          this.roadWait += dt;
+          this.countRoadWait(v, dt);
         }
 
         return;
@@ -634,7 +649,7 @@ export class Game {
       v.y = ny;
 
       if (waiting && onRoad) {
-        this.roadWait += dt;
+        this.countRoadWait(v, dt);
       }
 
       if (v.waited > ENGINE_OFF_AFTER && crossing.state !== 'open') {
