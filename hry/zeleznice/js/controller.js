@@ -5,6 +5,7 @@ import { Game } from './model.js';
 import { EndlessGame } from './session.js';
 import { buildSession } from './schedule.js';
 import { View } from './view.js';
+import { Menu } from './menu.js';
 import { CountdownLayer } from './countdown.js';
 import { DaylightLayer } from './daylight.js';
 import { WeatherLayer, WEATHERS, pickWeather, weatherLabel } from './weather.js';
@@ -45,6 +46,7 @@ export class Controller {
     this.view = new View();
     this.achievements = new Achievements();
     this.sound = new SoundEngine();
+    this.menu = null;
     this.countdown = null;
     this.daylight = null;
     this.weatherLayer = null;
@@ -68,15 +70,15 @@ export class Controller {
   }
 
   init() {
-    this.view.renderMenu(STATIONS);
-    this.fillDayparts();
-    this.fillWeather();
+    this.menu = new Menu({
+      stations: STATIONS,
+      dayparts: DAYPARTS,
+      weathers: WEATHERS,
+      onStart: (options) => this.start(options)
+    });
+    this.menu.mount();
     this.fillSoundOptions();
     this.achievements.renderList(byId('achList'), byId('achCount'));
-
-    byId('startBtn').addEventListener('click', () => {
-      this.start(this.readOptions());
-    });
 
     byId('tutorialBtn').addEventListener('click', () => {
       this.start({ station: TUTORIAL_STATION, daypart: 'default', mode: 'shift', weather: 'clear', tutorial: true });
@@ -85,6 +87,7 @@ export class Controller {
     byId('againBtn').addEventListener('click', () => {
       this.view.hideResults();
       this.achievements.renderList(byId('achList'), byId('achCount'));
+      this.menu.reset();
       this.view.showMenu(true);
     });
 
@@ -99,19 +102,6 @@ export class Controller {
     document.addEventListener('click', (event) => this.onClick(event));
     document.addEventListener('keydown', (event) => this.onKey(event));
     requestAnimationFrame((ts) => this.frame(ts));
-  }
-
-  fillDayparts() {
-    byId('daypart').innerHTML = DAYPARTS.map((d) => {
-      return '<option value="' + d.id + '">' + d.label + '</option>';
-    }).join('');
-  }
-
-  fillWeather() {
-    const options = WEATHERS.map((w) => '<option value="' + w.id + '">' + w.label + '</option>');
-
-    options.push('<option value="random">Náhodné</option>');
-    byId('weather').innerHTML = options.join('');
   }
 
   // Nastavení zvuku: skupiny v menu, hlasitost a vypínač v záhlaví.
@@ -151,15 +141,6 @@ export class Controller {
     button.textContent = on ? '🔊' : '🔇';
     button.classList.toggle('active', on);
     button.title = on ? 'Zvuk zapnutý' : 'Zvuk vypnutý';
-  }
-
-  readOptions() {
-    return {
-      stationId: this.view.selectedStationId(),
-      daypart: byId('daypart').value,
-      weather: byId('weather').value,
-      mode: document.querySelector('input[name="mode"]:checked').value
-    };
   }
 
   start(options) {
