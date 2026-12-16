@@ -33,7 +33,7 @@ const BELL_TICK_MS = 150;
 // Lokomotivní houkačka (návěst Pozor) je dvoutónová a nízká.
 const HORN_TONES = [196, 247];
 
-// Trylková píšťalka: střední výška tónu a rychlé kolísnání zrnka v píšťale.
+// Trylková píšťalka: střední výška tónu a rychlé kolísání zrnka v píšťale.
 const WHISTLE_FREQ = 1750;
 const WHISTLE_TRILL_HZ = 26;
 const WHISTLE_TRILL_DEPTH = 55;
@@ -168,7 +168,7 @@ export class SoundEngine {
     return source;
   }
 
-  // Výstup se střádáním podle polohy zdroje (-1 vlevo až 1 vpravo).
+  // Výstup s rozdělením mezi levý a pravý kanál podle polohy zdroje (-1 vlevo až 1 vpravo).
   route(pan) {
     if (!this.ctx.createStereoPanner) {
       return this.master;
@@ -182,7 +182,7 @@ export class SoundEngine {
     return panner;
   }
 
-  // Jeden tón s úněhloušou obálkou.
+  // Jeden tón s plynulou obálkou.
   tone(options) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
@@ -220,7 +220,7 @@ export class SoundEngine {
   /* ---------- Přejezdový zvonek ---------- */
 
   // Zvoní jen během výstrahy a spouštění závor; po sklopení závor ztichí. Volat každý snímek
-  // s tvým, zda má zvonit.
+  // s údajem, zda má zvonit.
   bell(id, ringing, pan) {
     const wanted = ringing && this.audible('crossing');
     const existing = this.bells[id];
@@ -271,7 +271,7 @@ export class SoundEngine {
     });
   }
 
-  // Jeden zvuk trylkové píšťaly: tón s rychlým kolísaním výšky a tichým druhým harmonickým tónem.
+  // Jeden zvuk trylkové píšťaly: tón s rychlým kolísáním výšky a tichým druhým harmonickým tónem.
   whistleBlast(start, dur, pan) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();

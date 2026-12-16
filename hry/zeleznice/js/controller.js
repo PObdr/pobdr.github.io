@@ -21,7 +21,7 @@ const CHECK_EVERY_MS = 3000;
 // Houkačka Pozor před nezavřeným přejezdem se opakuje po této době (reálné milisekundy).
 const HORN_EVERY_MS = 5000;
 
-// Přejezdový zvonek zvoní jen během výstrahy a sklepání závor; po jejich sklopení ztichí.
+// Přejezdový zvonek zvoní jen během výstrahy a spouštění závor; po jejich sklopení ztichí.
 const BELL_STATES = ['warning', 'closing'];
 
 // Ovládací prvky hry; při pauze jsou zablokované, jen rychlost hry zůstává ovladatelná.
@@ -526,13 +526,12 @@ export class Controller {
     return Math.min(1, total / 12);
   }
 
-  // Výzva k pohotovosti zazní jednou za vlak: u zastavujícího vlaku ve chvíli, kdy je podle
-  // jízdního řádu připraven k odjezdu (i bez postavené cesty, aby hráče upozornila), jinak při rozjezdu.
+  // Píšťalka zazní jednou za vlak ve chvíli, kdy se zastavující vlak rozjede ze stanice.
+  // Houkačka (návěst Pozor) se naopak ozývá jen před nezavřeným přejezdem.
   updateWhistle(t, previous) {
-    const ready = t.state === 'stopped' && t.stop && this.game.now >= this.game.readyTime(t);
     const departing = previous === 'stopped' && t.state === 'departing';
 
-    if (!(ready || departing) || this.whistled.has(t.no)) {
+    if (!departing || this.whistled.has(t.no)) {
       return;
     }
 
