@@ -403,7 +403,7 @@ export class View {
     });
   }
 
-  // Přejezdy: závory, výstražné lampy, silniční vozidla a výkřičník u přejezdu s postavenou cestou.
+  // Přejezdy: závory, výstražné lampy, silniční vozidla a vykřičník u přejezdu s postavenou cestou.
   drawCrossings(game, out) {
     Object.keys(game.crossings).forEach((id) => {
       const c = game.crossings[id];

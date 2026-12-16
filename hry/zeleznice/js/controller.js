@@ -26,7 +26,7 @@ const HORN_EVERY_MS = 5000;
 const CONTROL_SELECTOR = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
   '[data-trackbtn],[data-depbtn],[data-crossbtn],[data-cancel]';
 const SPEED_SELECTOR = '[data-speed]';
-const PAUSE_NOTICE = 'Hra je pozastavena, ovládání je zablokované. Pokračujte tlačítkem rychlosti.';
+const PAUSE_NOTICE = 'Hra je pozastavena, ovládání je zablokované.';
 
 function byId(id) {
   return document.getElementById(id);
@@ -467,7 +467,7 @@ export class Controller {
     }
   }
 
-  // Rychlost 0 je pauza; původní rychlost se zapamatuje, aby ŠPokračovat“ vrátilo hru tam, kde byla.
+  // Rychlost 0 je pauza; původní rychlost se zapamatuje, aby „Pokračovat“ vrátilo hru tam, kde byla.
   setSpeed(speed) {
     if (speed === 0 && this.ui.speed !== 0) {
       this.resumeSpeed = this.ui.speed;
