@@ -6,6 +6,7 @@ import { EndlessGame } from './session.js';
 import { buildSession } from './schedule.js';
 import { View } from './view.js';
 import { Menu } from './menu.js';
+import { mountSoundPanel } from './sound-panel.js';
 import { CountdownLayer } from './countdown.js';
 import { DaylightLayer } from './daylight.js';
 import { WeatherLayer, WEATHERS, pickWeather, weatherLabel } from './weather.js';
@@ -104,24 +105,11 @@ export class Controller {
     requestAnimationFrame((ts) => this.frame(ts));
   }
 
-  // Nastavení zvuku: skupiny v menu, hlasitost a vypínač v záhlaví.
+  // Nastavení zvuku: dlaždice skupin v menu (sound-panel.js), hlasitost a vypínač v záhlaví.
   fillSoundOptions() {
-    const box = byId('soundOptions');
     const volume = byId('volume');
 
-    box.innerHTML = SOUND_GROUPS.map((g) => {
-      const checked = this.sound.settings.groups[g.id] ? ' checked' : '';
-
-      return '<label><input type="checkbox" data-sound="' + g.id + '"' + checked + '> ' + g.label + '</label>';
-    }).join('');
-
-    box.addEventListener('change', (event) => {
-      const id = event.target.getAttribute('data-sound');
-
-      if (id) {
-        this.sound.setGroup(id, event.target.checked);
-      }
-    });
+    mountSoundPanel(byId('soundOptions'), this.sound, SOUND_GROUPS);
 
     volume.value = Math.round(this.sound.settings.volume * 100);
     volume.addEventListener('input', () => this.sound.setVolume(volume.value / 100));

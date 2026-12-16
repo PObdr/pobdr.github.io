@@ -67,6 +67,10 @@
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 }
 
+.tiles.sounds {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
 .tile {
   display: flex;
   flex-direction: column;
@@ -91,6 +95,20 @@
   background: #1d3a5a;
   border-color: #2f7fd1;
   box-shadow: 0 0 0 2px #2f7fd1 inset;
+}
+
+/* Vypnutá volba (např. skupina zvuků): bez zvýraznění a útlum */
+.tile.off {
+  background: #232930;
+  opacity: 0.55;
+}
+
+.tile.off:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.tile.off .tileIcon {
+  color: #6b7580;
 }
 
 .tile small {
@@ -148,6 +166,12 @@
   margin: 14px 0 0;
   font-size: 0.9rem;
   color: #ffd166;
+}
+
+.panelHint {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  color: #9aa5b1;
 }
 
 /* Navigace průvodce */
