@@ -7,6 +7,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/extras.css">
+  <link rel="stylesheet" href="css/menu.css">
 </head>
 <body>
   <header class="topbar">
@@ -80,46 +81,47 @@
   <div id="toasts" class="toasts"></div>
 
   <div id="overlay" class="overlay">
-    <div class="card">
-      <h2>Výběr stanice</h2>
-      <div id="stationList"></div>
+    <div class="card wizard">
+      <h2>Nová hra</h2>
+      <ol id="wizardSteps" class="steps"></ol>
+      <div id="wizardBody"></div>
 
-      <div class="options">
-        <label>Denní doba <select id="daypart"></select></label>
-        <label>Počasí <select id="weather"></select></label>
-        <fieldset class="modes">
-          <label><input type="radio" name="mode" value="shift" checked> Směna (40 min)</label>
-          <label><input type="radio" name="mode" value="endless"> Nekonečný provoz</label>
-        </fieldset>
+      <div class="wizardNav">
+        <button id="backBtn" type="button">Zpět</button>
+        <span id="wizardHint"></span>
+        <button id="nextBtn" type="button">Další</button>
       </div>
 
-      <details>
-        <summary>Zvuky</summary>
-        <div id="soundOptions" class="soundOptions"></div>
-      </details>
+      <div id="menuExtras" class="menuExtras">
+        <details>
+          <summary>Zvuky</summary>
+          <div id="soundOptions" class="soundOptions"></div>
+        </details>
 
-      <details>
-        <summary>Úspěchy (<span id="achCount">0</span>)</summary>
-        <ul id="achList" class="achList"></ul>
-      </details>
+        <details>
+          <summary>Úspěchy (<span id="achCount">0</span>)</summary>
+          <ul id="achList" class="achList"></ul>
+        </details>
 
-      <details>
-        <summary>Jak hrát</summary>
-        <ul>
-          <li>Vlaky přijíždějí po jednokolejné trati ze západu (Z) a východu (V), v některých stanicích i ze severu (S), a čekají před vjezdovým návěstidlem.</li>
-          <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno). Cestu lze postavit i předem.</li>
-          <li>Sloupec Směr ukazuje, odkud vlak přijede a kam pojede (Z, V, S); požadovaná kolej je zvýrazněná.</li>
-          <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví a zahouká.</li>
-          <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu; ve chvíli, kdy je připraven k odjezdu, zapíšťá. Vlak, který odjíždí opačným koncem koleje, couvá.</li>
-          <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu. Odpočítává se i zbytečné čekání aut na přejezdu.</li>
-          <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc. Počasí (déšť, sníh, mlha) je jen vizuální a dá se ve hře vypnout tlačítkem v záhlaví.</li>
-          <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze (tlačítko ⏸ nebo klávesa Esc) se zobrazí statistiky a nelze nic stavět.</li>
-          <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
-        </ul>
-      </details>
-      <div class="menuButtons">
-        <button id="startBtn" class="primary">Zahájit směnu</button>
-        <button id="tutorialBtn">Tutoriál</button>
+        <details>
+          <summary>Jak hrát</summary>
+          <ul>
+            <li>Vlaky přijíždějí po jednokolejné trati ze západu (Z) a východu (V), v některých stanicích i ze severu (S), a čekají před vjezdovým návěstidlem.</li>
+            <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno). Cestu lze postavit i předem.</li>
+            <li>Sloupec Směr ukazuje, odkud vlak přijede a kam pojede (Z, V, S, J); požadovaná kolej je zvýrazněná.</li>
+            <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví a zahouká.</li>
+            <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu; ve chvíli, kdy je připraven k odjezdu, zapíšťá. Vlak, který odjíždí opačným koncem koleje, couvá.</li>
+            <li>Ve stanici s druhou traťí vlaky po ní jen projedou přes křížení s hlavní kolejí. Křížení smí v jednu chvíli obsadit jen jedna cesta.</li>
+            <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu. Odpočítává se i zbytečné čekání aut na přejezdu.</li>
+            <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc. Počasí (déšť, sníh, mlha) je jen vizuální a dá se ve hře vypnout tlačítkem v záhlaví.</li>
+            <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze (tlačítko ⏸ nebo klávesa Esc) se zobrazí statistiky a nelze nic stavět.</li>
+            <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
+          </ul>
+        </details>
+
+        <div class="menuButtons">
+          <button id="tutorialBtn" type="button">Tutoriál</button>
+        </div>
       </div>
     </div>
   </div>
