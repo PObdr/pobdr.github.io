@@ -17,6 +17,7 @@ import { carMarkup } from './rolling-stock.js';
 import { TimetableBoard } from './board.js';
 import { directionText } from './timetable.js';
 import { trackLabel } from './labels.js';
+import { isTouch } from './mobile.js';
 import {
   CROSSING_ACTIVE,
   entrySides,
@@ -43,6 +44,9 @@ const ENTRY_LABELS = {
   U: 'Druhá trať ze severu (S)',
   D: 'Druhá trať z jihu (J)'
 };
+
+// Na dotykovém zařízení se klikací oblasti ve schématu zvětší tolikrát, aby se do nich trefil prst.
+const TOUCH_GROW = 1.7;
 
 function byId(id) {
   return document.getElementById(id);
@@ -113,8 +117,19 @@ function lamp(x, y, green) {
   return '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + (green ? '#2ecc71' : '#e74c3c') + '" stroke="#000"/>';
 }
 
-function hitRect(attr, x, y, w, h) {
-  return '<rect ' + attr + ' x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="transparent" style="cursor:pointer"/>';
+// Kruh kolem vybraného vjezdového návěstidla: na mobilu nejsou vidět tlačítka, takže je to jediná
+// zpětná vazba, že se teď má klepnout na kolej.
+function selectionRing(x, y) {
+  return '<circle cx="' + x + '" cy="' + y + '" r="14" fill="none" stroke="#4aa3ff" stroke-width="3"/>';
+}
+
+// Klikací oblast; grow ji zvětší kolem středu (na dotyku).
+function hitRect(attr, x, y, w, h, grow) {
+  const k = grow || 1;
+  const dw = w * (k - 1) / 2;
+  const dh = h * (k - 1) / 2;
+
+  return '<rect ' + attr + ' x="' + (x - dw) + '" y="' + (y - dh) + '" width="' + (w + 2 * dw) + '" height="' + (h + 2 * dh) + '" fill="transparent" style="cursor:pointer"/>';
 }
 
 function barrierLine(x1, y1, x2, y2, color, extra) {
@@ -213,9 +228,10 @@ export class View {
   /* ---------- Statická vrstva ---------- */
 
   // Statickou scénu tvoří rozložení stanice z layout.js (stejné, ze kterého se kreslí mapky v menu);
-  // sem patří jen styl, popisky a oblasti pro klikání.
+  // sem patří jen styl, popisky a oblasti pro klikání (na dotyku větší).
   buildScene(game) {
     const layout = stationLayout(game.st);
+    const grow = isTouch() ? TOUCH_GROW : 1;
     const parts = [];
     const hits = [];
 
@@ -229,7 +245,7 @@ export class View {
       parts.push('<rect x="' + (r.x - 14) + '" y="0" width="28" height="420" fill="#555" opacity="0.7"/>');
       parts.push('<line x1="' + r.x + '" y1="0" x2="' + r.x + '" y2="420" stroke="#ddd" stroke-width="1" stroke-dasharray="10 8"/>');
       parts.push(svgLine(r.x - 14, GEO.y0, r.x + 14, GEO.y0));
-      hits.push(hitRect('data-cross="' + r.id + '"', r.x - 22, GEO.y0 - 60, 44, 120));
+      hits.push(hitRect('data-cross="' + r.id + '"', r.x - 22, GEO.y0 - 60, 44, 120, grow));
     });
 
     if (layout.diamond) {
@@ -244,9 +260,9 @@ export class View {
       const y = rowY(t.row);
 
       parts.push(trackLabel(t));
-      hits.push(hitRect('data-row="' + t.row + '"', trackStart(t.row), y - 14, trackEnd(t.row) - trackStart(t.row), 28));
-      hits.push(hitRect('data-dep="' + t.row + '"', stopX('W', t.row) + 6, y - 26, 26, 20));
-      hits.push(hitRect('data-dep="' + t.row + '"', stopX('E', t.row) - 32, y - 26, 26, 20));
+      hits.push(hitRect('data-row="' + t.row + '"', trackStart(t.row), y - 14, trackEnd(t.row) - trackStart(t.row), 28, grow));
+      hits.push(hitRect('data-dep="' + t.row + '"', stopX('W', t.row) + 6, y - 26, 26, 20, grow));
+      hits.push(hitRect('data-dep="' + t.row + '"', stopX('E', t.row) - 32, y - 26, 26, 20, grow));
     });
 
     if (game.st.north) {
@@ -256,7 +272,7 @@ export class View {
     entrySides(game).forEach((side) => {
       const lampAt = entrySignal(side).lamp;
 
-      hits.push(hitRect('data-sig="' + side + '"', lampAt.x - 20, lampAt.y - 20, 40, 40));
+      hits.push(hitRect('data-sig="' + side + '"', lampAt.x - 20, lampAt.y - 20, 40, 40, grow));
     });
 
     parts.push('<text x="-30" y="20" fill="#fff" font-size="14">← západ (Z)</text>');
@@ -290,13 +306,13 @@ export class View {
 
   /* ---------- Dynamická vrstva ---------- */
 
-  renderScene(game) {
+  renderScene(game, ui) {
     const out = [];
 
     this.drawLockedTracks(game, out);
     this.drawPlannedTracks(game, out);
     this.drawRoutes(game, out);
-    this.drawSignals(game, out);
+    this.drawSignals(game, out, ui);
     this.drawTrains(game, out);
     this.drawCrossings(game, out);
     byId('dyn').innerHTML = out.join('');
@@ -350,13 +366,18 @@ export class View {
     });
   }
 
-  // Návěstidla: vjezdová na každé straně a odjezdová u každé koleje (viz signals.js).
-  drawSignals(game, out) {
+  // Návěstidla: vjezdová na každé straně a odjezdová u každé koleje (viz signals.js);
+  // vybrané vjezdové návěstidlo má modrý kruh.
+  drawSignals(game, out, ui) {
     entrySides(game).forEach((side) => {
       const signal = entrySignal(side);
 
       out.push('<line x1="' + signal.base.x + '" y1="' + signal.base.y + '" x2="' + signal.lamp.x + '" y2="' + signal.lamp.y + '" stroke="#ccc" stroke-width="3"/>');
       out.push(lamp(signal.lamp.x, signal.lamp.y, entryGreen(game, side)));
+
+      if (ui && ui.selectedSide === side) {
+        out.push(selectionRing(signal.lamp.x, signal.lamp.y));
+      }
     });
 
     game.st.tracks.forEach((tr) => {
@@ -428,7 +449,7 @@ export class View {
     this.updateLog(game);
   }
 
-  // Tlačítka vjezdu ukazují nejbližší vlak se směrem a požadovanou kolejí, i když se zatím neobjevil
+  // Tlačítka vjezdu ukazují nejbližší vlak se smměrem a požadovanou kolejí, i když se zatím neobjevil
   // (cestu lze postavit předem). Požadovaná kolej je po výběru strany zvýrazněná. Vlak druhé tratě
   // kolej nemá, jeho tlačítko rovnou postaví cestu přes křížení.
   updateButtons(game, ui) {

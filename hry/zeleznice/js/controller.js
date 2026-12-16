@@ -7,6 +7,7 @@ import { buildSession } from './schedule.js';
 import { View } from './view.js';
 import { Menu } from './menu.js';
 import { mountSoundPanel } from './sound-panel.js';
+import { setupMobile, isTouch } from './mobile.js';
 import { CountdownLayer } from './countdown.js';
 import { DaylightLayer } from './daylight.js';
 import { WeatherLayer, WEATHERS, pickWeather, weatherLabel } from './weather.js';
@@ -25,6 +26,10 @@ const HORN_EVERY_MS = 5000;
 
 // Přejezdový zvonek zvoní jen během výstrahy a spouštění závor; po jejich sklopení ztichí.
 const BELL_STATES = ['warning', 'closing'];
+
+// Nejvyšší vzdálenost (v jednotkách schématu), z níž klik trefuje vlak; prst je nepřesnější než myš.
+const TRAIN_PICK_MOUSE = 18;
+const TRAIN_PICK_TOUCH = 34;
 
 // Ovládací prvky hry; při pauze jsou zablokované, jen rychlost hry zůstává ovladatelná.
 const CONTROL_SELECTOR = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
@@ -58,6 +63,7 @@ export class Controller {
     this.crossed = new Set();
     this.ui = { selectedSide: null, speed: 1, weatherOn: true };
     this.resumeSpeed = 1;
+    this.autoPaused = false;
     this.pauseShown = false;
     this.lastTs = 0;
     this.lastCheck = 0;
@@ -81,6 +87,11 @@ export class Controller {
     this.fillSoundOptions();
     this.achievements.renderList(byId('achList'), byId('achCount'));
 
+    setupMobile({
+      onPortrait: () => this.autoPause(),
+      onLandscape: () => this.autoResume()
+    });
+
     byId('tutorialBtn').addEventListener('click', () => {
       this.start({ station: TUTORIAL_STATION, daypart: 'default', mode: 'shift', weather: 'clear', tutorial: true });
     });
@@ -103,6 +114,23 @@ export class Controller {
     document.addEventListener('click', (event) => this.onClick(event));
     document.addEventListener('keydown', (event) => this.onKey(event));
     requestAnimationFrame((ts) => this.frame(ts));
+  }
+
+  // Mobil otočen na výšku: běžící hra se zastaví a po otočení na šířku se sáma rozběhne. Hra zastavená
+  // hráčem se sáma nerozběhne.
+  autoPause() {
+    if (this.game && this.session && !this.session.ended && this.ui.speed !== 0) {
+      this.autoPaused = true;
+      this.setSpeed(0);
+    }
+  }
+
+  autoResume() {
+    if (this.autoPaused && this.game && !this.session.ended && this.ui.speed === 0) {
+      this.setSpeed(this.resumeSpeed);
+    }
+
+    this.autoPaused = false;
   }
 
   // Nastavení zvuku: dlaždice skupin v menu (sound-panel.js), hlasitost a vypínač v záhlaví.
@@ -159,6 +187,7 @@ export class Controller {
     this.ui.speed = 1;
     this.ui.weatherOn = true;
     this.resumeSpeed = 1;
+    this.autoPaused = false;
     this.pauseShown = false;
     this.phaseKey = '';
     this.lastLogCount = this.game.logs.length;
@@ -320,7 +349,8 @@ export class Controller {
     this.ui.selectedSide = null;
   }
 
-  // Vlak pod kurzorem; vlaky jsou ve vrstvě, která se překresluje, proto hledáme podle souřadnic.
+  // Vlak pod kurzorem nebo prstem; vlaky jsou ve vrstvě, která se překresluje, proto hledáme podle
+  // souřadnic.
   trainAt(event) {
     const svg = byId('scheme');
     const point = svg.createSVGPoint();
@@ -330,7 +360,7 @@ export class Controller {
 
     const p = point.matrixTransform(svg.getScreenCTM().inverse());
     let best = null;
-    let bestDist = 18;
+    let bestDist = isTouch() ? TRAIN_PICK_TOUCH : TRAIN_PICK_MOUSE;
 
     this.game.trains.forEach((t) => {
       if (!t.path || t.state === 'waiting' || t.state === 'done') {
@@ -575,7 +605,7 @@ export class Controller {
     if (this.game) {
       this.advance(real);
       this.countCrossings();
-      this.view.renderScene(this.game);
+      this.view.renderScene(this.game, this.ui);
       this.countdown.render(this.game);
       this.weatherLayer.render(this.game, this.activeWeather());
       this.daylight.render(this.game);
