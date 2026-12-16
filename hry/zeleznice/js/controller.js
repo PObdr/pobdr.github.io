@@ -58,6 +58,7 @@ export class Controller {
     this.lastLogCount = 0;
     this.trainStates = {};
     this.hornAt = {};
+    this.whistled = new Set();
 
     this.achievements.onUnlock = () => this.sound.chime();
   }
@@ -185,6 +186,7 @@ export class Controller {
     this.lastLogCount = this.game.logs.length;
     this.trainStates = {};
     this.hornAt = {};
+    this.whistled = new Set();
     this.sound.unlock();
     this.view.showMenu(false);
     this.view.buildScene(this.game);
@@ -480,6 +482,20 @@ export class Controller {
     return Math.min(1, total / 12);
   }
 
+  // Píšťalka zazní jednou za vlak: u zastavujícího vlaku ve chvíli, kdy je podle jízdního řádu
+  // připraven k odjezdu (i bez postavené cesty, aby hráče upozornila), jinak při rozjezdu.
+  updateWhistle(t, previous) {
+    const ready = t.state === 'stopped' && t.stop && this.game.now >= this.game.readyTime(t);
+    const departing = previous === 'stopped' && t.state === 'departing';
+
+    if (!(ready || departing) || this.whistled.has(t.no)) {
+      return;
+    }
+
+    this.whistled.add(t.no);
+    this.sound.whistle(panOf(posAt(t.path, Math.max(0, t.s)).x));
+  }
+
   // Zvuky se odvozují ze změn stavu hry; model o nich nic neví.
   updateSound(ts) {
     const g = this.game;
@@ -498,8 +514,8 @@ export class Controller {
 
       this.trainStates[t.no] = t.state;
 
-      if (t.path && previous === 'stopped' && t.state === 'departing') {
-        sound.whistle(panOf(posAt(t.path, Math.max(0, t.s)).x));
+      if (t.path) {
+        this.updateWhistle(t, previous);
       }
 
       if (this.waitingAtCrossing(t) && ts - (this.hornAt[t.no] || -Infinity) > HORN_EVERY_MS) {
