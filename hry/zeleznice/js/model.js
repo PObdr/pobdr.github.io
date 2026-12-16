@@ -117,8 +117,9 @@ export class Game {
   }
 
   // Simulace jedné jízdy se stejnou fyzikou jako ve hře; vrací dobu jízdy v herních sekundách.
+  // Režim enter se simuluje jen pro zastavující vlaky, které stojí uprostřed nástupiště.
   simulateRun(side, mode, row, vmax, len) {
-    const path = buildPath(side, mode, row);
+    const path = buildPath(side, mode, row, len, undefined, true);
     const zone = this.slowZone(row, mode, path, len);
     const stops = mode === 'enter';
     const slowV = GEO.slowKmh * GEO.speedScale;
@@ -235,7 +236,8 @@ export class Game {
 
   // Vjezd na obsazenou kolej je zakázán (D1 čl. 353), proto zámek T<kolej>.
   // Projíždějícímu vlaku se postaví celá cesta, je-li volný i odjezd; jinak jen vjezdová cesta
-  // a vlak počká na koleji na odjezdovou cestu (nebo mu ji lze postavit ještě za jízdy).
+  // a vlak počká na koleji u odjezdového návěstidla na odjezdovou cestu (nebo mu ji lze postavit
+  // ještě za jízdy). Zastavující vlak stojí uprostřed nástupiště.
   setEnterRoute(side, row) {
     const t = this.findEntering(side);
 
@@ -271,7 +273,7 @@ export class Game {
       return false;
     }
 
-    const path = buildPath(side, mode, row, t.len, out);
+    const path = buildPath(side, mode, row, t.len, out, t.stop);
     const releases = [{ res: 'Th' + side, s: path.marks.thIn }];
 
     if (mode === 'through') {
@@ -366,7 +368,7 @@ export class Game {
       return false;
     }
 
-    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', row, t.len, out);
+    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', row, t.len, out, t.stop);
 
     // Odjezd z jiné než hlavní koleje: do poslední výhybky nejvýše 40 km/h (D1 čl. 126).
     const slow = this.slowZone(row, 'depart', path, t.len);
