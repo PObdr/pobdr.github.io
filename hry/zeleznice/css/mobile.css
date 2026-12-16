@@ -1,7 +1,9 @@
 /* Mobilní ovládání: ve výchozím (počítačovém) vzhledu jsou nové prvky skryté. */
 .drawerBtn,
 .fsBtn,
-.rotateHint {
+.rotateHint,
+.drawerBackdrop,
+.drawerClose {
   display: none;
 }
 
@@ -48,8 +50,8 @@
 }
 
 /* Kompaktní rozložení: dotyková zařízení a nízká okna na šířku. Schéma zabere celou obrazovku,
-   jízdní řád a hlášení se vysouvají zprava, cesty se staví klikáním přímo do mapy. */
-@media (pointer: coarse) and (max-width: 1100px), (max-height: 560px) and (orientation: landscape) {
+   jízdní řád a hlášení se vysouvají zprava pod záhlavím, cesty se staví klikáním přímo do mapy. */
+@media (any-pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-width: 1100px), (max-height: 560px) and (orientation: landscape) {
   body {
     height: 100dvh;
     overflow: hidden;
@@ -57,7 +59,10 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Záhlaví zůstává nad výsuvným panelem, aby i při otevřeném panelu šlo tlačítko Řád zmáčknout. */
   .topbar {
+    position: relative;
+    z-index: 40;
     gap: 6px;
     padding: 2px 8px;
   }
@@ -110,14 +115,36 @@
     color: #8fb8e8;
   }
 
+  body.drawerOpen .drawerBtn {
+    background: #2f7fd1;
+    border-color: #6aa8e8;
+  }
+
   .fsBtn.available {
     display: inline-flex;
     align-items: center;
   }
 
+  /* Zatímá hra pod otevřeným panelem; klepnutím do ní se panel zavře. */
+  .drawerBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  body:not(.drawerOpen) .drawerBackdrop {
+    display: none;
+  }
+
+  body.drawerOpen .drawerBackdrop {
+    display: block;
+  }
+
+  /* Poloha shora se nastavuje ze skriptu podle výšky záhlaví. */
   .panels {
     position: fixed;
-    top: 0;
+    top: 48px;
     right: 0;
     bottom: 0;
     z-index: 30;
@@ -125,20 +152,29 @@
     flex: none;
     flex-direction: column;
     gap: 6px;
-    width: min(94vw, 700px);
+    width: min(88vw, 660px);
     padding: 8px;
     background: #161a1f;
     box-shadow: -6px 0 18px rgba(0, 0, 0, 0.6);
     transform: translateX(105%);
-    transition: transform 0.25s ease;
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
   }
 
   body.drawerOpen .panels {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.25s ease;
+  }
+
+  .drawerClose {
+    display: block;
+    flex: none;
+    align-self: flex-end;
   }
 
   /* Stavění cest tlačítky není potřeba: cesty se staví klikáním do mapy. */
-  .panels > .panel:first-child {
+  .panels > .panel:first-of-type {
     display: none;
   }
 
