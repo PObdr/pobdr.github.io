@@ -19,7 +19,7 @@ const ENGINE_OFF_AFTER = 40;
 const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu' };
 const APPROACH_WORDS = { W: 'západu', E: 'východu', N: 'severu' };
 
-// Vlak západu a severu zastaví u východního konce koleje, vlak z východu u západního. Odjíždí-li
+// Vlak ze západu a severu zastaví u východního konce koleje, vlak z východu u západního. Odjíždí-li
 // opačným koncem, než přijel (např. ze západu na sever), musí couvat.
 function needsReverse(side, to) {
   const arrivedAtEast = side !== 'E';
@@ -171,6 +171,19 @@ export class Game {
     return track ? track.name : String(row);
   }
 
+  // Srozumitelný název zámku pro hlášení hráči: zhlaví, trať před návěstidlem nebo kolej.
+  lockName(resource) {
+    if (resource.startsWith('Th')) {
+      return 'zhlaví ' + sideName(resource.slice(2));
+    }
+
+    if (resource.startsWith('Line')) {
+      return 'trať ' + sideName(resource.slice(4));
+    }
+
+    return 'kolej ' + this.trackName(parseInt(resource.slice(1), 10));
+  }
+
   totalScore() {
     const sum = this.records.reduce((acc, r) => acc + r.pts, 0);
 
@@ -272,7 +285,7 @@ export class Game {
     const busy = this.findBusy(t, locks);
 
     if (busy) {
-      this.notice = 'Cestu nelze postavit, je zamčený úsek ' + busy + ' (' + this.owner[busy] + ').';
+      this.notice = 'Cestu nelze postavit, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
       return false;
     }
 
@@ -367,7 +380,7 @@ export class Game {
     const busy = this.findBusy(t, locks);
 
     if (busy) {
-      this.notice = 'Odjezd nelze, je zamčený úsek ' + busy + ' (' + this.owner[busy] + ').';
+      this.notice = 'Odjezd nelze, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
       return false;
     }
 
@@ -410,7 +423,7 @@ export class Game {
     const busy = this.findBusy(t, exitLocks);
 
     if (busy) {
-      this.notice = 'Odjezd nelze, je zamčený úsek ' + busy + ' (' + this.owner[busy] + ').';
+      this.notice = 'Odjezd nelze, zamčeno: ' + this.lockName(busy) + ' (' + this.owner[busy] + ').';
       return false;
     }
 
@@ -749,7 +762,7 @@ export class Game {
 
     if (t.v > limit * 1.15) {
       t.penalty += 20;
-      this.log(t.no + ' vjelo do výhybek rychlostí ' + Math.round(t.v / GEO.speedScale) + ' km/h, limit ' + GEO.slowKmh + ' km/h (D1 čl. 125), −20 b.', 'bad');
+      this.log(t.no + ' vjel do výhybek rychlostí ' + Math.round(t.v / GEO.speedScale) + ' km/h, limit ' + GEO.slowKmh + ' km/h (D1 čl. 125), −20 b.', 'bad');
     }
   }
 
