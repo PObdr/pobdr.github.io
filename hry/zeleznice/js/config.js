@@ -8,6 +8,7 @@ export const GEO = {
   edge: { W: -300, E: 1500 },
   northEdge: { x: 130, y: -260 },
   northRow: -1,
+  platformLen: 230,
   railMin: -700,
   railMax: 1900,
   sig: { W: 60, E: 1140 },

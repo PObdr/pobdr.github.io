@@ -30,13 +30,35 @@ export function trackEnd(row) {
   return GEO.xE0 - (Math.abs(row) - 1) * GEO.sp;
 }
 
-// Místo zastavení čela vlaku; side = strana, odkud vlak přijel (sever se chová jako západ).
+// Konec koleje, u kterého stojí odjezdová návěstidla; side = strana, odkud vlak přijel
+// (sever se chová jako západ). Na tomto místě zastaví i projíždějící vlak čekající na odjezd.
 export function stopX(side, row) {
   if (side === 'W' || side === 'N') {
     return GEO.xE0 - Math.abs(row) * GEO.sp - 25;
   }
 
   return GEO.xW0 + Math.abs(row) * GEO.sp + GEO.dx + 25;
+}
+
+// Střed nástupiště: uprostřed mezi oba konci koleje (shodný pro všechny koleje).
+export function platformCenter(row) {
+  return (stopX('W', row) + stopX('E', row)) / 2;
+}
+
+// Rozsah nástupiště na koleji: kratší než kolej, vycentrované.
+export function platformSpan(row) {
+  const half = GEO.platformLen / 2;
+  const center = platformCenter(row);
+
+  return { from: center - half, to: center + half };
+}
+
+// Místo zastavení čela zastavujícího vlaku: vlak stojí uprostřed nástupiště, takže ho zakrývá
+// symetricky; čelo je dopředu ve směru jízdy.
+export function platformStop(side, row, len) {
+  const half = len / 2;
+
+  return platformCenter(row) + (side === 'E' ? -half : half);
 }
 
 // Body od okraje mapy po začátek koleje (řetěz výhybek). Severní spojka vede přímo na začátek
@@ -109,11 +131,13 @@ export function makePath(pts, marks) {
 }
 
 // Režimy: enter (vjezd a zastavení), through (průjezd), depart (odjezd) a reverse (odjezd po
-// couvání, když vlak odjíždí opačným koncem koleje, než přijel). Pro reverse je potřeba délka vlaku:
-// nové čelo je původní konec vlaku. exitSide je cílová strana (výchozí protilehlá).
-export function buildPath(side, mode, row, len, exitSide) {
+// couvání, když vlak odjíždí opačným koncem koleje, než přijel). Pro stop a reverse je potřeba
+// délka vlaku. exitSide je cílová strana (výchozí protilehlá). Zastavující vlak (atPlatform)
+// stojí uprostřed nástupiště, projíždějící vlak čekající na odjezd stojí u odjezdového návěstidla.
+export function buildPath(side, mode, row, len, exitSide, atPlatform) {
   const exitTo = exitSide || opposite(side);
-  const stop = { x: stopX(side, row), y: rowY(row) };
+  const stopAt = atPlatform ? platformStop(side, row, len) : stopX(side, row);
+  const stop = { x: stopAt, y: rowY(row) };
   const marks = {};
   let pts = [];
 
