@@ -34,7 +34,7 @@ function circle(x, y, r, fill) {
   return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"/>';
 }
 
-// Sběrač proudš pohledem shora: kosodélník na střeše lokomotivy.
+// Sběrač proudu v pohledu shora: kosodélník na střeše lokomotivy.
 function pantograph(x) {
   return '<path d="M' + (x - 2.5) + ' 0 L' + x + ' -3.5 L' + (x + 2.5) + ' 0 L' + x + ' 3.5 Z" fill="none" stroke="#e8eaed" stroke-width="0.9"/>';
 }

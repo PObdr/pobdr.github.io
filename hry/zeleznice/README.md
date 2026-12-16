@@ -136,5 +136,5 @@ Přidejte objekt do pole `STATIONS` v `js/stations.js`. Koleje se zadávají př
 (0 = průběžná, kladné hodnoty pod ní, záporné nad ní, řádky musí na sebe navázat).
 Vlak může mít `side` (odkud přijede: `W`, `E` nebo `N`) a `to` (kam pojede; výchozí je protilehlá strana).
 Stanice se severním vjezdem má `north: { rows: [-1] }`. Pro generované jízdní řády přidejte profil
-stanice (hustota a čísla vlaků) do `PROFILES` v `js/schedule.js`; generator zatím vyrobí jen vlaky ze západu
+stanice (hustota a čísla vlaků) do `PROFILES` v `js/schedule.js`; generátor zatím vyrobí jen vlaky ze západu
 a z východu bez couvání.
