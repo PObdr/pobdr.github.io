@@ -526,12 +526,14 @@ export class Controller {
     return Math.min(1, total / 12);
   }
 
-  // Píšťalka zazní jednou za vlak ve chvíli, kdy se zastavující vlak rozjede ze stanice.
+  // Píšťalka zazní jednou za vlak: u zastavujícího vlaku ve chvíli, kdy je podle jízdního řádu
+  // připraven k odjezdu (i bez postavené cesty, aby hráče upozornila), jinak při rozjezdu.
   // Houkačka (návěst Pozor) se naopak ozývá jen před nezavřeným přejezdem.
   updateWhistle(t, previous) {
+    const ready = t.state === 'stopped' && t.stop && this.game.now >= this.game.readyTime(t);
     const departing = previous === 'stopped' && t.state === 'departing';
 
-    if (!departing || this.whistled.has(t.no)) {
+    if (!(ready || departing) || this.whistled.has(t.no)) {
       return;
     }
 

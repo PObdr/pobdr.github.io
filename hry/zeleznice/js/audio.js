@@ -4,7 +4,7 @@ const STORAGE_KEY = 'zeleznice.sound.v1';
 export const SOUND_GROUPS = [
   { id: 'crossing', label: 'Přejezdový zvonek' },
   { id: 'horn', label: 'Houkačka před přejezdem' },
-  { id: 'whistle', label: 'Píšťalka při rozjezdu' },
+  { id: 'whistle', label: 'Píšťalka (vlak je připraven k odjezdu)' },
   { id: 'board', label: 'Pragotron, pokuty a úspěchy' },
   { id: 'ambient', label: 'Počasí a jízda vlaků' }
 ];
@@ -302,7 +302,7 @@ export class SoundEngine {
     this.tone({ freq: WHISTLE_FREQ * 2, type: 'sine', start: start, dur: dur, peak: 0.02, pan: pan, attack: 0.03, release: 0.06 });
   }
 
-  // Píšťalka při rozjezdu vlaku: jeden krátký a jeden dlouhý zvuk (výzva k pohotovosti).
+  // Píšťalka, když je vlak připraven k odjezdu: jeden krátký a jeden dlouhý zvuk (výzva k pohotovosti).
   whistle(pan) {
     if (!this.audible('whistle')) {
       return;
