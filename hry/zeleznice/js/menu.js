@@ -33,6 +33,15 @@ const DAYPART_ICONS = {
 
 const WEATHER_ICONS = { clear: 'sun', rain: 'rain', snow: 'snow', fog: 'fog', random: 'dice' };
 
+// Panely vedle průvodce: název panelu a prvek v index.html.
+const PANELS = {
+  sound: { title: 'Zvuky', element: 'panelSound' },
+  ach: { title: 'Úspěchy', element: 'panelAch' },
+  help: { title: 'Jak hrát', element: 'panelHelp' }
+};
+
+const DEFAULT_TITLE = 'Nová hra';
+
 // Vlak, který odjíždí opačným koncem koleje, než přijel, couvá (stejná podmínka jako v modelu).
 function reverses(train) {
   if (!train.stop || train.line) {
@@ -84,7 +93,8 @@ function splitLabel(label) {
 
 // Průvodce začátkem hry: obtížnost, stanice, režim a nakonec denní doba s počasím. Výběr se dělá
 // kliknutím na dlaždici; volba obtížnosti rovnou posune dál. Má-li obtížnost jedinou stanici,
-// vybere se sáma a krok se přeskočí.
+// vybere se sáma a krok se přeskočí. Na prvním kroku jsou ikonová tlačítka, která místo průvodce
+// otevřou panel (zvuky, úspěchy, nápověda); tlačítko Zpět panel zavře.
 export class Menu {
   constructor(config) {
     this.stations = config.stations;
@@ -95,16 +105,21 @@ export class Menu {
   }
 
   initial() {
-    return { step: 0, difficulty: null, station: 'random', mode: 'shift', daypart: 'default', weather: 'clear' };
+    return { step: 0, panel: null, difficulty: null, station: 'random', mode: 'shift', daypart: 'default', weather: 'clear' };
   }
 
   mount() {
+    this.title = document.getElementById('wizardTitle');
     this.body = document.getElementById('wizardBody');
     this.steps = document.getElementById('wizardSteps');
     this.back = document.getElementById('backBtn');
     this.next = document.getElementById('nextBtn');
     this.hint = document.getElementById('wizardHint');
     this.extras = document.getElementById('menuExtras');
+
+    document.querySelectorAll('[data-icon]').forEach((el) => {
+      el.innerHTML = icon(el.getAttribute('data-icon'), 30);
+    });
 
     this.body.addEventListener('click', (event) => {
       const el = event.target.closest('.tile');
@@ -114,13 +129,33 @@ export class Menu {
       }
     });
 
-    this.back.addEventListener('click', () => this.go(this.previousStep()));
+    this.extras.addEventListener('click', (event) => {
+      const el = event.target.closest('[data-panel]');
+
+      if (el) {
+        this.openPanel(el.getAttribute('data-panel'));
+      }
+    });
+
+    this.back.addEventListener('click', () => {
+      if (this.state.panel) {
+        this.openPanel(null);
+      } else {
+        this.go(this.previousStep());
+      }
+    });
+
     this.next.addEventListener('click', () => this.advance());
     this.render();
   }
 
   reset() {
     this.state = this.initial();
+    this.render();
+  }
+
+  openPanel(name) {
+    this.state.panel = name;
     this.render();
   }
 
@@ -189,8 +224,23 @@ export class Menu {
     return names;
   }
 
+  // Ikonové tlačítko Úspěchy ukazuje počet splnených (text doplňuje řadč do prvku achCount).
+  updateAchievementButton() {
+    const count = document.getElementById('achCount').textContent;
+    const label = document.getElementById('achBtnCount');
+
+    label.textContent = count ? ' ' + count : '';
+  }
+
+  showPanels(panel) {
+    Object.keys(PANELS).forEach((key) => {
+      document.getElementById(PANELS[key].element).hidden = key !== panel;
+    });
+  }
+
   render() {
     const step = this.state.step;
+    const panel = this.state.panel;
     const last = step === BASE_STEPS.length - 1;
     const skipped = this.single() ? 1 : -1;
 
@@ -202,12 +252,18 @@ export class Menu {
     }).join('');
 
     this.body.innerHTML = [this.stepDifficulty, this.stepStation, this.stepMode, this.stepTime][step].call(this);
-    this.back.hidden = step === 0;
-    this.next.hidden = step === 0;
+    this.title.textContent = panel ? PANELS[panel].title : DEFAULT_TITLE;
+    this.steps.hidden = Boolean(panel);
+    this.body.hidden = Boolean(panel);
+    this.showPanels(panel);
+    this.back.hidden = !panel && step === 0;
+    this.back.textContent = panel ? 'Zpět do menu' : 'Zpět';
+    this.next.hidden = Boolean(panel) || step === 0;
     this.next.textContent = last ? 'Zahájit směnu' : 'Další';
     this.next.classList.toggle('primary', last);
-    this.extras.hidden = step !== 0;
-    this.hint.textContent = step === 0 ? 'Vyber obtížnost.' : '';
+    this.extras.hidden = step !== 0 || Boolean(panel);
+    this.hint.textContent = !panel && step === 0 ? 'Vyber obtížnost.' : '';
+    this.updateAchievementButton();
   }
 
   stepDifficulty() {

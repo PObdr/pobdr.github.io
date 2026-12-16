@@ -17,6 +17,11 @@
   color: #6b7580;
 }
 
+.steps[hidden],
+#wizardBody[hidden] {
+  display: none;
+}
+
 .steps li {
   display: flex;
   flex: 1;
@@ -167,12 +172,52 @@
   display: none;
 }
 
+/* Ikonová tlačítka pod průvodcem a jejich panely */
 .menuExtras {
   margin-top: 16px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid #333c46;
 }
 
 .menuExtras[hidden] {
   display: none;
+}
+
+.iconBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.iconBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  border-radius: 10px;
+}
+
+.iconBtn span[data-icon] {
+  display: inline-flex;
+  color: #8fb8e8;
+}
+
+.panel-section[hidden] {
+  display: none;
+}
+
+.panel-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.panel-section ul:not(.achList) {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.9rem;
+}
+
+.panel-section li {
+  margin: 4px 0;
 }

@@ -1,4 +1,3 @@
-import { GEO } from './config.js';
 import { stationLayout } from './layout.js';
 
 // SVG ikony pro menu: jednotný obrysový styl (barva se bere z CSS), žádné emoji.
@@ -11,6 +10,10 @@ const SHAPES = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   infinity: '<path d="M7 8c-2.2 0-4 1.8-4 4s1.8 4 4 4c4 0 6-8 10-8 2.2 0 4 1.8 4 4s-1.8 4-4 4c-4 0-6-8-10-8z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5M12 17h.01"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/>',
+  sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v2a3 3 0 0 0 4 2.8M16 6h4v2a3 3 0 0 1-4 2.8M12 13v4M8 20h8M10 17h4"/>',
+  book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
   list: '<path d="M6 7h12M6 12h12M6 17h8"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="' + SUN_RAYS + '"/>',
@@ -74,6 +77,3 @@ export function stationMap(station) {
 
   return '<svg viewBox="-40 0 1240 420" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" aria-hidden="true">' + parts.join('') + '</svg>';
 }
-
-// Dosah vykreslené mapky se shoduje s výřezem scény (viz index.html).
-export const MAP_EXTENT = { x: -40, width: 1240, height: 420, y0: GEO.y0 };
