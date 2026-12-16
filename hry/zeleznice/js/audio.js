@@ -3,7 +3,7 @@ const STORAGE_KEY = 'zeleznice.sound.v1';
 // Skupiny zvuků, které lze v menu vypnout zvlášť.
 export const SOUND_GROUPS = [
   { id: 'crossing', label: 'Přejezdový zvonek' },
-  { id: 'horn', label: 'Houkačka a píšťalka' },
+  { id: 'horn', label: 'Houkačka (Pozor a výzva k pohotovosti)' },
   { id: 'board', label: 'Pragotron, pokuty a úspěchy' },
   { id: 'ambient', label: 'Počasí a jízda vlaků' }
 ];
@@ -22,6 +22,15 @@ const AMBIENT = {
 };
 
 const FLAP_MIN_GAP = 0.09;
+
+// Elektronický přejezdový zvonek: souvislé údery bez pauzy střídající dvě výšky tónu.
+const BELL_PERIOD = 0.22;
+const BELL_PITCHES = [1430, 1180];
+const BELL_LOOKAHEAD = 0.4;
+const BELL_TICK_MS = 150;
+
+// Lokomotivní houkačka je dvoutónová; používá ji návěst Pozor i výzva k pohotovosti.
+const HORN_TONES = [196, 247];
 
 function loadSettings() {
   try {
@@ -204,7 +213,8 @@ export class SoundEngine {
 
   /* ---------- Přejezdový zvonek ---------- */
 
-  // Zvoní po celou dobu výstrahy a zavřeného přejezdu; volat každý snímek s aktuálním stavem.
+  // Zvoní jen během výstrahy a spouštění závor; po sklopení závor ztichí. Volat každý snímek
+  // s tvým, zda má zvonit.
   bell(id, ringing, pan) {
     const wanted = ringing && this.audible('crossing');
     const existing = this.bells[id];
@@ -212,67 +222,53 @@ export class SoundEngine {
     if (wanted && !existing) {
       this.bells[id] = this.startBell(pan);
     } else if (!wanted && existing) {
-      this.stopBell(existing);
+      clearInterval(existing.timer);
       delete this.bells[id];
     }
   }
 
+  // Údery se naplánují kousek dopředu na audio hodinách, aby zněly pravidelně bez ohledu na snímkování.
   startBell(pan) {
-    const ctx = this.ctx;
-    const sum = ctx.createGain();
-    const out = ctx.createGain();
-    const lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
-    const carriers = [1250, 1900].map((freq) => {
-      const osc = ctx.createOscillator();
+    const bell = { pan: pan, next: this.ctx.currentTime + 0.02, beat: 0, timer: null };
 
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      osc.connect(sum);
-      osc.start();
+    this.scheduleBell(bell);
+    bell.timer = setInterval(() => this.scheduleBell(bell), BELL_TICK_MS);
 
-      return osc;
+    return bell;
+  }
+
+  scheduleBell(bell) {
+    const horizon = this.ctx.currentTime + BELL_LOOKAHEAD;
+
+    while (bell.next < horizon) {
+      const freq = BELL_PITCHES[bell.beat % BELL_PITCHES.length];
+
+      this.tone({ freq: freq, type: 'sine', start: bell.next, dur: 0.26, peak: 0.045, pan: bell.pan, attack: 0.003, release: 0.24 });
+      this.tone({ freq: freq * 2.4, type: 'sine', start: bell.next, dur: 0.12, peak: 0.015, pan: bell.pan, attack: 0.003, release: 0.1 });
+      bell.next += BELL_PERIOD;
+      bell.beat += 1;
+    }
+  }
+
+  /* ---------- Houkačka ---------- */
+
+  // Dvoutónová lokomotivní houkačka po zadanou dobu.
+  hornTone(start, dur, peak, pan) {
+    HORN_TONES.forEach((freq) => {
+      this.tone({ freq: freq, type: 'sawtooth', start: start, dur: dur, peak: peak, pan: pan, attack: 0.08, release: 0.25, lowpass: 1100 });
     });
-
-    sum.gain.value = 0.5;
-    lfo.type = 'triangle';
-    lfo.frequency.value = 4.5;
-    depth.gain.value = 0.5;
-    lfo.connect(depth);
-    depth.connect(sum.gain);
-    lfo.start();
-
-    out.gain.value = 0.0001;
-    out.gain.setTargetAtTime(0.14, ctx.currentTime, 0.03);
-    sum.connect(out);
-    out.connect(this.route(pan));
-
-    return { out: out, oscillators: carriers.concat([lfo]) };
   }
 
-  stopBell(bell) {
-    const now = this.ctx.currentTime;
-
-    bell.out.gain.setTargetAtTime(0.0001, now, 0.03);
-    bell.oscillators.forEach((osc) => osc.stop(now + 0.3));
-  }
-
-  /* ---------- Houkačka a píšťalka ---------- */
-
-  // Návěst Pozor: jeden dlouhý tón nejméně dvě sekundy, dvoutónová houkačka.
+  // Návěst Pozor: jeden dlouhý zvuk, nejméně dvě sekundy.
   horn(pan) {
     if (!this.audible('horn')) {
       return;
     }
 
-    const start = this.ctx.currentTime;
-
-    [196, 247].forEach((freq) => {
-      this.tone({ freq: freq, type: 'sawtooth', start: start, dur: 2.2, peak: 0.12, pan: pan, attack: 0.08, release: 0.25, lowpass: 1100 });
-    });
+    this.hornTone(this.ctx.currentTime, 2.2, 0.12, pan);
   }
 
-  // Výzva k pohotovosti: jeden krátký a jeden dlouhý tón píšťalkou.
+  // Výzva k pohotovosti: jeden krátký a jeden dlouhý zvuk lokomotivní houkačkou.
   whistle(pan) {
     if (!this.audible('horn')) {
       return;
@@ -280,11 +276,8 @@ export class SoundEngine {
 
     const start = this.ctx.currentTime;
 
-    [[0, 0.25], [0.45, 0.9]].forEach(([offset, dur]) => {
-      [2600, 2640].forEach((freq) => {
-        this.tone({ freq: freq, type: 'sine', start: start + offset, dur: dur, peak: 0.07, pan: pan, attack: 0.01, release: 0.05 });
-      });
-    });
+    this.hornTone(start, 0.5, 0.1, pan);
+    this.hornTone(start + 1.1, 1.6, 0.1, pan);
   }
 
   /* ---------- Tabule, pokuty, úspěchy ---------- */
