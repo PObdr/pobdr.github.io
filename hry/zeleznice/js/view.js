@@ -303,7 +303,7 @@ export class View {
   }
 
   // Zamčené úseky: koleje (zámek T), zhlaví stanice (Th), přibližovací trať před návěstidlem (Line)
-  // a křížení tratní (zámek X).
+  // a křížení tratí (zámek X).
   drawLockedTracks(game, out) {
     game.st.tracks.forEach((t) => {
       if (game.owner['T' + t.row]) {
