@@ -58,7 +58,7 @@ function reverses(train) {
 }
 
 // Složitost stanice z jejích dat: počet kolejí a přejezdů, severní větev, druhá trať, couvání
-// a hustota ručního jízdního řádu. Nová stanice se tak zařadí sáma; pole station.difficulty
+// a hustota ručního jízdního řádu. Nová stanice se tak zařadí sama; pole station.difficulty
 // (easy, medium, hard, expert) hodnotu přepíše.
 export function complexity(station) {
   return station.tracks.length * 2 +
@@ -97,7 +97,7 @@ function splitLabel(label) {
 
 // Průvodce začátkem hry: obtížnost, stanice, režim a nakonec denní doba s počasím. Výběr se dělá
 // kliknutím na dlaždici; obtížnost, stanice i režim po kliknutí rovnou posunou dál, poslední krok
-// (dvě skupiny) ne. Má-li obtížnost jedinou stanici, vybere se sáma a krok se přeskočí. Na prvním
+// (dvě skupiny) ne. Má-li obtížnost jedinou stanici, vybere se sama a krok se přeskočí. Na prvním
 // kroku jsou ikonová tlačítka, která místo průvodce otevřou panel (zvuky, úspěchy, nápověda).
 export class Menu {
   constructor(config) {
@@ -151,7 +151,7 @@ export class Menu {
 
     this.next.addEventListener('click', () => this.advance());
 
-    // Řadč přepisuje počet splnených úspěchů a tlačítko ho má ukazovat i bez nového vykreslení menu.
+    // Řadič přepisuje počet splněných úspěchů a tlačítko ho má ukazovat i bez nového vykreslení menu.
     new MutationObserver(() => this.updateAchievementButton()).observe(document.getElementById('achCount'), {
       childList: true,
       characterData: true,
@@ -242,7 +242,7 @@ export class Menu {
     return names;
   }
 
-  // Ikonové tlačítko Úspěchy ukazuje počet splnených (text doplňuje řadč do prvku achCount).
+  // Ikonové tlačítko Úspěchy ukazuje počet splněných (text doplňuje řadič do prvku achCount).
   updateAchievementButton() {
     const count = document.getElementById('achCount').textContent;
     const label = document.getElementById('achBtnCount');
