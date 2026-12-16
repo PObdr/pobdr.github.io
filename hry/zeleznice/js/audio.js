@@ -38,6 +38,11 @@ const WHISTLE_FREQ = 1750;
 const WHISTLE_TRILL_HZ = 26;
 const WHISTLE_TRILL_DEPTH = 55;
 
+// Hukot jízdy se zapne, když úroveň vlaků přesáhne první hodnotu, a vypne, když klesne pod druhou.
+const ROLL_ON_LEVEL = 0.04;
+const ROLL_OFF_LEVEL = 0.015;
+const ROLL_FADE = 0.4;
+
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -55,13 +60,14 @@ function loadSettings() {
 
 // Zvuky hry: vše se generuje přímo v prohlížeči (Web Audio), takže nejsou potřeba žádné soubory.
 // Prohlížeč pustí zvuk až po kliknutí, proto se kontext vytváří ve unlock() při startu směny.
+// Když nic nezní, nesmí běžet žádný zdroj šumu, aby prohlížeč na záložce neukazoval ikonu zvuku.
 export class SoundEngine {
   constructor() {
     this.settings = loadSettings();
     this.ctx = null;
     this.master = null;
     this.noise = null;
-    this.rollGain = null;
+    this.roll = null;
     this.bells = {};
     this.ambientKind = '';
     this.ambientNodes = null;
@@ -118,7 +124,6 @@ export class SoundEngine {
       this.master = this.ctx.createGain();
       this.master.connect(this.ctx.destination);
       this.noise = this.makeNoise();
-      this.startRolling();
       this.applyVolume();
     }
 
@@ -405,33 +410,57 @@ export class SoundEngine {
     }
 
     const now = this.ctx.currentTime;
+    const nodes = this.ambientNodes;
 
-    this.ambientNodes.gain.gain.setTargetAtTime(0.0001, now, 0.2);
-    this.ambientNodes.source.stop(now + 1.5);
+    nodes.gain.gain.cancelScheduledValues(now);
+    nodes.gain.gain.setValueAtTime(nodes.gain.gain.value, now);
+    nodes.gain.gain.linearRampToValueAtTime(0, now + ROLL_FADE);
+    nodes.source.stop(now + ROLL_FADE + 0.05);
     this.ambientNodes = null;
+  }
+
+  // Hukot jízdy vlaků podle jejich rychlosti (0–1). Zdroj šumu běží jen tehdy, když vlaky opravdu jedou;
+  // jinak se po ztlumení zastaví, aby byl výstup úplně tiše.
+  rolling(level) {
+    if (!this.ctx) {
+      return;
+    }
+
+    const allowed = this.audible('ambient');
+
+    if (allowed && level > ROLL_ON_LEVEL && !this.roll) {
+      this.startRolling();
+    } else if ((!allowed || level < ROLL_OFF_LEVEL) && this.roll) {
+      this.stopRolling();
+    }
+
+    if (this.roll) {
+      this.roll.gain.gain.setTargetAtTime(level * 0.14, this.ctx.currentTime, 0.2);
+    }
   }
 
   startRolling() {
     const source = this.noiseSource();
     const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
 
     filter.type = 'lowpass';
     filter.frequency.value = 200;
-    this.rollGain = this.ctx.createGain();
-    this.rollGain.gain.value = 0;
+    gain.gain.value = 0;
     source.connect(filter);
-    filter.connect(this.rollGain);
-    this.rollGain.connect(this.master);
+    filter.connect(gain);
+    gain.connect(this.master);
+    this.roll = { source: source, gain: gain };
   }
 
-  // Hukot jízdy vlaků podle jejich rychlosti (0–1).
-  rolling(level) {
-    if (!this.rollGain) {
-      return;
-    }
+  stopRolling() {
+    const now = this.ctx.currentTime;
+    const roll = this.roll;
 
-    const target = this.audible('ambient') ? level * 0.14 : 0;
-
-    this.rollGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.2);
+    roll.gain.gain.cancelScheduledValues(now);
+    roll.gain.gain.setValueAtTime(roll.gain.gain.value, now);
+    roll.gain.gain.linearRampToValueAtTime(0, now + ROLL_FADE);
+    roll.source.stop(now + ROLL_FADE + 0.05);
+    this.roll = null;
   }
 }
