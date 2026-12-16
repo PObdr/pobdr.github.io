@@ -17,16 +17,27 @@ export class TimetableBoard {
   constructor() {
     this.entries = [];
     this.known = new Set();
+    this.changes = 0;
   }
 
   get body() {
     return document.getElementById('timetable');
   }
 
+  // Počet překlápěných buněk od posledního vyzvednutí (pro zvuk pragotronu).
+  takeChanges() {
+    const count = this.changes;
+
+    this.changes = 0;
+
+    return count;
+  }
+
   build(game) {
     this.body.innerHTML = '';
     this.entries = [];
     this.known = new Set();
+    this.changes = 0;
     this.sync(game, true);
   }
 
@@ -100,6 +111,7 @@ export class TimetableBoard {
             entry.lines[i].setTextNow(text);
           } else {
             entry.lines[i].setText(text);
+            this.changes += 1;
           }
         }
       });

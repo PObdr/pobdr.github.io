@@ -109,6 +109,7 @@ function showToast(achievement) {
 export class Achievements {
   constructor() {
     this.data = this.load();
+    this.onUnlock = null;
   }
 
   load() {
@@ -143,6 +144,10 @@ export class Achievements {
         this.data.unlocked[a.id] = Date.now();
         fresh.push(a);
         showToast(a);
+
+        if (this.onUnlock) {
+          this.onUnlock(a);
+        }
       }
     });
 
