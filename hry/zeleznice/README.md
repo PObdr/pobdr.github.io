@@ -124,9 +124,10 @@ couvá: po zastavení se otočí a vyjede zpět.
 
 Všechny zvuky se generují v prohlížeči, nejsou k nim žádné soubory:
 
-- přejezdový zvonek od výstrahy do otevření závor;
-- houkačka Pozor, když vlak stojí před nezavřeným přejezdem;
-- píšťalka (krátký a dlouhý tón) ve chvíli, kdy je zastavující vlak připraven k odjezdu;
+- přejezdový zvonek (elektronický, souvislé údery střídající dvě výšky) tichě zvoní jen od začátku výstrahy
+  do sklopení závor;
+- lokomotivní houkačka: návěst Pozor (jeden dlouhý zvuk), když vlak stojí před nezavřeným přejezdem,
+  a výzva k pohotovosti (jeden krátký a jeden dlouhý zvuk) ve chvíli, kdy je zastavující vlak připraven k odjezdu;
 - tikání pragotronu, bučák při pokutě a tón při úspěchu;
 - šum počasí a hukot jedoucích vlaků.
 
