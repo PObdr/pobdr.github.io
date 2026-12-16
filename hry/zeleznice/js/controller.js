@@ -15,12 +15,14 @@ import { Tutorial, TUTORIAL_STATION } from './tutorial.js';
 import { calmRoad } from './traffic.js';
 import { parseTime } from './time.js';
 import { SoundEngine, SOUND_GROUPS } from './audio.js';
-import { CROSSING_ACTIVE } from './signals.js';
 
 const CHECK_EVERY_MS = 3000;
 
 // Houkačka Pozor před nezavřeným přejezdem se opakuje po této době (reálné milisekundy).
 const HORN_EVERY_MS = 5000;
+
+// Přejezdový zvonek zvoní jen během výstrahy a sklepání závor; po jejich sklopení ztichí.
+const BELL_STATES = ['warning', 'closing'];
 
 // Ovládací prvky hry; při pauze jsou zablokované, jen rychlost hry zůstává ovladatelná.
 const CONTROL_SELECTOR = '[data-sig],[data-row],[data-dep],[data-cross],[data-sidebtn],' +
@@ -524,8 +526,8 @@ export class Controller {
     return Math.min(1, total / 12);
   }
 
-  // Píšťalka zazní jednou za vlak: u zastavujícího vlaku ve chvíli, kdy je podle jízdního řádu
-  // připraven k odjezdu (i bez postavené cesty, aby hráče upozornila), jinak při rozjezdu.
+  // Výzva k pohotovosti zazní jednou za vlak: u zastavujícího vlaku ve chvíli, kdy je podle
+  // jízdního řádu připraven k odjezdu (i bez postavené cesty, aby hráče upozornila), jinak při rozjezdu.
   updateWhistle(t, previous) {
     const ready = t.state === 'stopped' && t.stop && this.game.now >= this.game.readyTime(t);
     const departing = previous === 'stopped' && t.state === 'departing';
@@ -546,7 +548,7 @@ export class Controller {
     sound.setActive(this.ui.speed !== 0 && !this.session.ended);
 
     Object.keys(g.crossings).forEach((id) => {
-      const ringing = CROSSING_ACTIVE.includes(g.crossings[id].state);
+      const ringing = BELL_STATES.includes(g.crossings[id].state);
 
       sound.bell(id, ringing, panOf(GEO.cross[id]));
     });
