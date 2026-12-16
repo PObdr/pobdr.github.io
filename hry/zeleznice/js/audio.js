@@ -3,7 +3,8 @@ const STORAGE_KEY = 'zeleznice.sound.v1';
 // Skupiny zvuků, které lze v menu vypnout zvlášť.
 export const SOUND_GROUPS = [
   { id: 'crossing', label: 'Přejezdový zvonek' },
-  { id: 'horn', label: 'Houkačka (Pozor a výzva k pohotovosti)' },
+  { id: 'horn', label: 'Houkačka před přejezdem' },
+  { id: 'whistle', label: 'Píšťalka při rozjezdu' },
   { id: 'board', label: 'Pragotron, pokuty a úspěchy' },
   { id: 'ambient', label: 'Počasí a jízda vlaků' }
 ];
@@ -11,7 +12,7 @@ export const SOUND_GROUPS = [
 const DEFAULTS = {
   on: true,
   volume: 0.6,
-  groups: { crossing: true, horn: true, board: true, ambient: true }
+  groups: { crossing: true, horn: true, whistle: true, board: true, ambient: true }
 };
 
 // Pozadí podle počasí: filtrovaný šum.
@@ -29,8 +30,13 @@ const BELL_PITCHES = [1430, 1180];
 const BELL_LOOKAHEAD = 0.4;
 const BELL_TICK_MS = 150;
 
-// Lokomotivní houkačka je dvoutónová; používá ji návěst Pozor i výzva k pohotovosti.
+// Lokomotivní houkačka (návěst Pozor) je dvoutónová a nízká.
 const HORN_TONES = [196, 247];
+
+// Trylková píšťalka: střední výška tónu a rychlé kolísnání zrnka v píšťale.
+const WHISTLE_FREQ = 1750;
+const WHISTLE_TRILL_HZ = 26;
+const WHISTLE_TRILL_DEPTH = 55;
 
 function loadSettings() {
   try {
@@ -250,34 +256,62 @@ export class SoundEngine {
     }
   }
 
-  /* ---------- Houkačka ---------- */
+  /* ---------- Houkačka a píšťalka ---------- */
 
-  // Dvoutónová lokomotivní houkačka po zadanou dobu.
-  hornTone(start, dur, peak, pan) {
-    HORN_TONES.forEach((freq) => {
-      this.tone({ freq: freq, type: 'sawtooth', start: start, dur: dur, peak: peak, pan: pan, attack: 0.08, release: 0.25, lowpass: 1100 });
-    });
-  }
-
-  // Návěst Pozor: jeden dlouhý zvuk, nejméně dvě sekundy.
+  // Návěst Pozor: jeden dlouhý zvuk dvoutónové lokomotivní houkačky, nejméně dvě sekundy.
   horn(pan) {
-    if (!this.audible('horn')) {
-      return;
-    }
-
-    this.hornTone(this.ctx.currentTime, 2.2, 0.12, pan);
-  }
-
-  // Výzva k pohotovosti: jeden krátký a jeden dlouhý zvuk lokomotivní houkačkou.
-  whistle(pan) {
     if (!this.audible('horn')) {
       return;
     }
 
     const start = this.ctx.currentTime;
 
-    this.hornTone(start, 0.5, 0.1, pan);
-    this.hornTone(start + 1.1, 1.6, 0.1, pan);
+    HORN_TONES.forEach((freq) => {
+      this.tone({ freq: freq, type: 'sawtooth', start: start, dur: 2.2, peak: 0.12, pan: pan, attack: 0.08, release: 0.25, lowpass: 1100 });
+    });
+  }
+
+  // Jeden zvuk trylkové píšťaly: tón s rychlým kolísaním výšky a tichým druhým harmonickým tónem.
+  whistleBlast(start, dur, pan) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    const trill = ctx.createOscillator();
+    const depth = ctx.createGain();
+    const gain = ctx.createGain();
+    const end = start + dur;
+
+    osc.type = 'sine';
+    osc.frequency.value = WHISTLE_FREQ;
+    trill.frequency.value = WHISTLE_TRILL_HZ;
+    depth.gain.value = WHISTLE_TRILL_DEPTH;
+    trill.connect(depth);
+    depth.connect(osc.frequency);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(0.1, start + 0.03);
+    gain.gain.setValueAtTime(0.1, Math.max(start + 0.03, end - 0.06));
+    gain.gain.linearRampToValueAtTime(0.0001, end);
+
+    osc.connect(gain);
+    gain.connect(this.route(pan));
+    osc.start(start);
+    trill.start(start);
+    osc.stop(end + 0.05);
+    trill.stop(end + 0.05);
+
+    this.tone({ freq: WHISTLE_FREQ * 2, type: 'sine', start: start, dur: dur, peak: 0.02, pan: pan, attack: 0.03, release: 0.06 });
+  }
+
+  // Píšťalka při rozjezdu vlaku: jeden krátký a jeden dlouhý zvuk (výzva k pohotovosti).
+  whistle(pan) {
+    if (!this.audible('whistle')) {
+      return;
+    }
+
+    const start = this.ctx.currentTime;
+
+    this.whistleBlast(start, 0.35, pan);
+    this.whistleBlast(start + 0.75, 1, pan);
   }
 
   /* ---------- Tabule, pokuty, úspěchy ---------- */
