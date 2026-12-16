@@ -2,12 +2,13 @@
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Železnice – řízení provozu</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/extras.css">
   <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/mobile.css">
 </head>
 <body>
   <header class="topbar">
@@ -25,6 +26,10 @@
       <button id="weatherBtn" class="hidden"></button>
       <button id="soundBtn" title="Zvuk">🔊</button>
       <input id="volume" type="range" min="0" max="100" aria-label="Hlasitost">
+      <button id="drawerBtn" class="drawerBtn" type="button"><span data-icon="board"></span>Řád</button>
+      <button class="fsBtn" data-fullscreen type="button" title="Celá obrazovka" aria-label="Celá obrazovka">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
       <button id="endBtn">⏹ Ukončit</button>
     </div>
   </header>
@@ -99,7 +104,7 @@
       <section id="panelHelp" class="panel-section" hidden>
         <ul>
           <li>Vlaky přijíždějí po jednokolejné trati ze západu (Z) a východu (V), v některých stanicích i ze severu (S), a čekají před vjezdovým návěstidlem.</li>
-          <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno). Cestu lze postavit i předem.</li>
+          <li>Vyberte stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno). Cestu lze postavit i předem. Na mobilu se kliká přímo do mapy: nejdřív na návěstidlo nebo vlak, potom na kolej.</li>
           <li>Sloupec Směr ukazuje, odkud vlak přijede a kam pojede (Z, V, S, J); požadovaná kolej je zvýrazněná.</li>
           <li>Před průjezdem vlaku zavřete přejezd, jinak vlak před ním zastaví a zahouká.</li>
           <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu; ve chvíli, kdy je připraven k odjezdu, zapíšťá. Vlak, který odjíždí opačným koncem koleje, couvá.</li>
@@ -107,6 +112,7 @@
           <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu. Odpočítává se i zbytečné čekání aut na přejezdu.</li>
           <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc. Počasí (déšť, sníh, mlha) je jen vizuální a dá se ve hře vypnout tlačítkem v záhlaví.</li>
           <li>Nekonečný provoz běží, dokud ho neukončíte tlačítkem Ukončit. Při pauze (tlačítko ⏸ nebo klávesa Esc) se zobrazí statistiky a nelze nic stavět.</li>
+          <li>Na mobilu hrajte na šířku. Jízdní řád a hlášení se vysouvají tlačítkem Řád v záhlaví a zavřou se klepnutím do mapy. Při otočení na výšku se hra sáma zastaví.</li>
           <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
         </ul>
       </section>
@@ -145,6 +151,12 @@
       <div id="resultsBody"></div>
       <button id="againBtn" class="primary">Hrát znovu</button>
     </div>
+  </div>
+
+  <div id="rotateHint" class="rotateHint">
+    <svg viewBox="0 0 24 24" width="72" height="72" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>
+    <p>Hra se hraje na šířku. Otočte telefon, hra se mezitím zastaví.</p>
+    <button class="fsBtn" data-fullscreen type="button">Celá obrazovka</button>
   </div>
 
   <script type="module" src="js/main.js"></script>
