@@ -4,13 +4,13 @@ import {
   trackStart,
   trackEnd,
   stopX,
-  platformSpan,
   posAt,
   pathFrom,
   sideName,
   entrySignal,
   isLineSide
 } from './geometry.js';
+import { stationLayout } from './layout.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { carMarkup } from './rolling-stock.js';
@@ -170,20 +170,7 @@ export class View {
     this.logCount = -1;
   }
 
-  /* ---------- Menu, pauza a výsledky ---------- */
-
-  renderMenu(stations) {
-    byId('stationList').innerHTML = stations.map((s, i) => {
-      return '<label class="stationCard">' +
-        '<input type="radio" name="st" value="' + s.id + '"' + (i === 0 ? ' checked' : '') + '>' +
-        '<strong>' + s.name + '</strong><br>' + s.description +
-        '</label>';
-    }).join('');
-  }
-
-  selectedStationId() {
-    return document.querySelector('input[name="st"]:checked').value;
-  }
+  /* ---------- Pauza a výsledky ---------- */
 
   showMenu(visible) {
     byId('overlay').classList.toggle('hidden', !visible);
@@ -225,73 +212,44 @@ export class View {
 
   /* ---------- Statická vrstva ---------- */
 
-  // Druhá trať vede svisle přes hlavní kolej; křížení značí čtvereček.
-  lineScene(parts) {
-    const x = GEO.diamond.x;
-    const y = GEO.y0;
-
-    parts.push(svgLine(x, GEO.lineEdge.U, x, GEO.lineEdge.D));
-    parts.push('<rect x="' + (x - 9) + '" y="' + (y - 9) + '" width="18" height="18" fill="none" stroke="#cfd8dc" stroke-width="1.5" transform="rotate(45 ' + x + ' ' + y + ')"/>');
-    parts.push('<text x="' + (x - 10) + '" y="26" text-anchor="end" fill="#fff" font-size="13">↓ druhá trať (S)</text>');
-    parts.push('<text x="' + (x - 10) + '" y="412" text-anchor="end" fill="#fff" font-size="13">druhá trať (J) ↑</text>');
-  }
-
+  // Statickou scénu tvoří rozložení stanice z layout.js (stejné, ze kterého se kreslí mapky v menu);
+  // sem patří jen styl, popisky a oblasti pro klikání.
   buildScene(game) {
+    const layout = stationLayout(game.st);
     const parts = [];
     const hits = [];
-    const tracks = game.st.tracks;
 
-    parts.push(svgLine(GEO.railMin, GEO.y0, trackStart(0), GEO.y0));
-    parts.push(svgLine(trackEnd(0), GEO.y0, GEO.railMax, GEO.y0));
+    layout.lines.forEach((l) => parts.push(svgLine(l.x1, l.y1, l.x2, l.y2)));
 
-    if (game.st.line) {
-      this.lineScene(parts);
+    layout.platforms.forEach((p) => {
+      parts.push('<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" fill="#cfd8dc" opacity="0.8"/>');
+    });
+
+    layout.roads.forEach((r) => {
+      parts.push('<rect x="' + (r.x - 14) + '" y="0" width="28" height="420" fill="#555" opacity="0.7"/>');
+      parts.push('<line x1="' + r.x + '" y1="0" x2="' + r.x + '" y2="420" stroke="#ddd" stroke-width="1" stroke-dasharray="10 8"/>');
+      parts.push(svgLine(r.x - 14, GEO.y0, r.x + 14, GEO.y0));
+      hits.push(hitRect('data-cross="' + r.id + '"', r.x - 22, GEO.y0 - 60, 44, 120));
+    });
+
+    if (layout.diamond) {
+      const d = layout.diamond;
+
+      parts.push('<rect x="' + (d.x - 9) + '" y="' + (d.y - 9) + '" width="18" height="18" fill="none" stroke="#cfd8dc" stroke-width="1.5" transform="rotate(45 ' + d.x + ' ' + d.y + ')"/>');
+      parts.push('<text x="' + (d.x - 10) + '" y="26" text-anchor="end" fill="#fff" font-size="13">↓ druhá trať (S)</text>');
+      parts.push('<text x="' + (d.x - 10) + '" y="412" text-anchor="end" fill="#fff" font-size="13">druhá trať (J) ↑</text>');
     }
 
-    tracks.forEach((t) => {
+    game.st.tracks.forEach((t) => {
       const y = rowY(t.row);
-      const a = trackStart(t.row);
-      const b = trackEnd(t.row);
-
-      parts.push(svgLine(a, y, b, y));
-
-      if (t.platform) {
-        const span = platformSpan(t.row);
-        const py = t.row < 0 ? y - 20 : y + 8;
-
-        parts.push('<rect x="' + span.from + '" y="' + py + '" width="' + (span.to - span.from) + '" height="12" fill="#cfd8dc" opacity="0.8"/>');
-      }
 
       parts.push(trackLabel(t));
-      hits.push(hitRect('data-row="' + t.row + '"', a, y - 14, b - a, 28));
-
-      if (t.row !== 0) {
-        const k = Math.abs(t.row);
-        const sgn = Math.sign(t.row);
-        const xw = GEO.xW0 + (k - 1) * GEO.sp;
-        const xe = GEO.xE0 + GEO.dx - (k - 1) * GEO.sp;
-
-        parts.push(svgLine(xw, rowY(sgn * (k - 1)), xw + GEO.dx, y));
-        parts.push(svgLine(xe, rowY(sgn * (k - 1)), xe - GEO.dx, y));
-      }
-
+      hits.push(hitRect('data-row="' + t.row + '"', trackStart(t.row), y - 14, trackEnd(t.row) - trackStart(t.row), 28));
       hits.push(hitRect('data-dep="' + t.row + '"', stopX('W', t.row) + 6, y - 26, 26, 20));
       hits.push(hitRect('data-dep="' + t.row + '"', stopX('E', t.row) - 32, y - 26, 26, 20));
     });
 
-    Object.keys(game.crossings).forEach((id) => {
-      const x = GEO.cross[id];
-
-      parts.push('<rect x="' + (x - 14) + '" y="0" width="28" height="420" fill="#555" opacity="0.7"/>');
-      parts.push('<line x1="' + x + '" y1="0" x2="' + x + '" y2="420" stroke="#ddd" stroke-width="1" stroke-dasharray="10 8"/>');
-      parts.push(svgLine(x - 14, GEO.y0, x + 14, GEO.y0));
-      hits.push(hitRect('data-cross="' + id + '"', x - 22, GEO.y0 - 60, 44, 120));
-    });
-
     if (game.st.north) {
-      const junction = { x: trackStart(GEO.northRow), y: rowY(GEO.northRow) };
-
-      parts.push(svgLine(GEO.northEdge.x, GEO.northEdge.y, junction.x, junction.y));
       parts.push('<text x="205" y="40" text-anchor="end" fill="#fff" font-size="14">sever (S)</text>');
     }
 
