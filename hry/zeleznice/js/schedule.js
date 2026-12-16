@@ -52,7 +52,7 @@ function vmaxOf(kind) {
   return Math.min(KINDS[kind].kmh, GEO.lineKmh) * GEO.speedScale;
 }
 
-// Generátor jízdního řádu: hustota provozu se řídí hodinou dne a vlaky se nesmí
+// Generátor jízdního řádu: hustota provozu se řídí hodinou dne a vlaky se nesmějí
 // potkat na stejné koleji ani na stejném úseku trati. Všechny časy jsou v minutách.
 export class ScheduleGenerator {
   constructor(station, seed) {
@@ -194,7 +194,7 @@ export class ScheduleGenerator {
     };
   }
 
-  // Dvojice osobních vlaků z obou stran, které se v stanici křižují.
+  // Dvojice osobních vlaků z obou stran, které se ve stanici křižují.
   pairEvent(t) {
     const first = this.rng() < 0.5 ? 'W' : 'E';
     const second = opposite(first);
@@ -224,7 +224,7 @@ export class ScheduleGenerator {
     return [];
   }
 
-  // Rychlík, spěšný vlak (zastavují) nebo expres (projíždí).
+  // Rychlík, spěchaný vlak (zastavují) nebo expres (projíždí).
   fastEvent(t) {
     const r = this.rng();
     const kind = r < 0.25 ? 'Ex' : (r < 0.65 ? 'R' : 'Sp');

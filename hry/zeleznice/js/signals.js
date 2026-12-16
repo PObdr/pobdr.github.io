@@ -4,7 +4,7 @@ import { posAt, stopX } from './geometry.js';
 // Stavy přejezdu, ve kterých blikají výstražné lampy.
 export const CROSSING_ACTIVE = ['warning', 'closing', 'closed'];
 
-// Perioda blikání výkřičníku (reálné milisekundy), nezávisle na rychlosti herního času.
+// Perioda blikání vykřičníku (reálné milisekundy), nezávisle na rychlosti herního času.
 const WARNING_BLINK_MS = 800;
 
 // Odjezdové návěstidlo je 19 px za místem zastavení ve směru jízdy.
@@ -78,12 +78,12 @@ export function crossingWarning(game, id) {
   });
 }
 
-// Blikání výkřičníku: viditelný v každé druhé periodě.
+// Blikání vykřičníku: viditelný v každé druhé periodě.
 export function warningVisible() {
   return Math.floor(Date.now() / WARNING_BLINK_MS) % 2 === 0;
 }
 
-// Žlutý výkřičník přímo na přejezdu.
+// Žlutý vykřičník přímo na přejezdu.
 export function warningMarker(id) {
   const x = GEO.cross[id];
   const y = GEO.y0;
