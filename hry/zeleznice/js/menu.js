@@ -146,6 +146,14 @@ export class Menu {
     });
 
     this.next.addEventListener('click', () => this.advance());
+
+    // Řadč přepisuje počet splnených úspěchů a tlačítko ho má ukazovat i bez nového vykreslení menu.
+    new MutationObserver(() => this.updateAchievementButton()).observe(document.getElementById('achCount'), {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+
     this.render();
   }
 
