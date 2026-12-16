@@ -16,7 +16,19 @@ function half(className) {
   return { el: el, glyph: glyph };
 }
 
-// Jeden znak pragotronu: horní a spodní polovina a dvě překlápané poloviny lístku.
+// Index znaku v sekvenci; neznámý znak se přidá na konec.
+function indexOf(char) {
+  let index = SEQUENCE.indexOf(char);
+
+  if (index < 0) {
+    SEQUENCE.push(char);
+    index = SEQUENCE.length - 1;
+  }
+
+  return index;
+}
+
+// Jeden znak pragotronu: horní a spodní polovina a dvě překlápěné poloviny lístku.
 // Změna znaku prochází všemi lístky mezi stávajícím a cílovým znakem, jeden po druhém.
 export class FlapChar {
   constructor() {
@@ -39,19 +51,25 @@ export class FlapChar {
   }
 
   setTarget(char, delay) {
-    let index = SEQUENCE.indexOf(char);
-
-    if (index < 0) {
-      SEQUENCE.push(char);
-      index = SEQUENCE.length - 1;
-    }
-
-    this.target = index;
+    this.target = indexOf(char);
 
     if (!this.busy) {
       this.busy = true;
       setTimeout(() => this.step(), delay);
     }
+  }
+
+  // Nastaví znak okamžitě bez překlápění (např. úvodní obsah tabule). Proběhlá animace se dokončí
+  // sama, proto se cíl i aktuální index nastaví na stejnou hodnotu.
+  setNow(char) {
+    const index = indexOf(char);
+
+    this.index = index;
+    this.target = index;
+
+    [this.top, this.bottom, this.fallTop, this.fallBottom].forEach((layer) => {
+      layer.glyph.textContent = char;
+    });
   }
 
   step() {
@@ -95,11 +113,23 @@ export class FlapLine {
     }
   }
 
+  pad(text) {
+    return text.toUpperCase().padEnd(this.chars.length, ' ').slice(0, this.chars.length);
+  }
+
   setText(text) {
-    const padded = text.toUpperCase().padEnd(this.chars.length, ' ').slice(0, this.chars.length);
+    const padded = this.pad(text);
 
     this.chars.forEach((flap, i) => {
       flap.setTarget(padded[i], i * WAVE_MS);
+    });
+  }
+
+  setTextNow(text) {
+    const padded = this.pad(text);
+
+    this.chars.forEach((flap, i) => {
+      flap.setNow(padded[i]);
     });
   }
 }

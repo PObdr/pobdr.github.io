@@ -11,7 +11,8 @@ const HORIZON = 30 * 60;
 const KEEP_DONE = 240;
 
 // Tabule jízdního řádu ve stylu pragotronu: řádky se přidávají a odebírají podle toho, jak plyne čas,
-// a mění se jen buňky, jejichž obsah se změnil.
+// a mění se jen buňky, jejichž obsah se změnil. Řádky, které tabule obsahuje hned na začátku,
+// se zobrazí okamžitě bez překlápění, aby se hra na začátku nezasekla; překlápí se až další změny.
 export class TimetableBoard {
   constructor() {
     this.entries = [];
@@ -26,10 +27,10 @@ export class TimetableBoard {
     this.body.innerHTML = '';
     this.entries = [];
     this.known = new Set();
-    this.sync(game);
+    this.sync(game, true);
   }
 
-  createEntry(train) {
+  createEntry(train, instant) {
     const row = document.createElement('tr');
 
     row.innerHTML = '<td></td>'.repeat(BOARD_COLUMNS) + '<td class="cancelCell"></td>';
@@ -42,19 +43,20 @@ export class TimetableBoard {
       cells: cells,
       lines: BOARD_WIDTHS.map((width, column) => new FlapLine(cells[column], width)),
       values: [],
+      instant: instant,
       cancel: null,
       doneAt: null
     };
   }
 
   // Přidá řádky vlaků, které se blíží, a odebere ty, které jsou dlouho odbavené.
-  sync(game) {
+  sync(game, instant) {
     let added = false;
 
     game.trains.forEach((t) => {
       if (!this.known.has(t) && t.arrT - game.now < HORIZON) {
         this.known.add(t);
-        this.entries.push(this.createEntry(t));
+        this.entries.push(this.createEntry(t, Boolean(instant)));
         added = true;
       }
     });
@@ -82,7 +84,7 @@ export class TimetableBoard {
   }
 
   update(game) {
-    this.sync(game);
+    this.sync(game, false);
 
     this.entries.forEach((entry) => {
       const t = entry.train;
@@ -90,11 +92,19 @@ export class TimetableBoard {
 
       boardValues(game, t).forEach((text, i) => {
         if (entry.values[i] !== text) {
+          const first = entry.values[i] === undefined;
+
           entry.values[i] = text;
-          entry.lines[i].setText(text);
+
+          if (first && entry.instant) {
+            entry.lines[i].setTextNow(text);
+          } else {
+            entry.lines[i].setText(text);
+          }
         }
       });
 
+      entry.instant = false;
       entry.cells[DELAY_COLUMN].setAttribute('data-level', delayLevel(currentDelay(game, t)));
       entry.row.classList.toggle('done', t.state === 'done');
 
