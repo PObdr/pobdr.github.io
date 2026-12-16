@@ -8,7 +8,8 @@ import {
   posAt,
   pathFrom,
   sideName,
-  entrySignal
+  entrySignal,
+  isLineSide
 } from './geometry.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
@@ -38,7 +39,9 @@ const CROSSING_LABELS = {
 const ENTRY_LABELS = {
   W: 'Vjezd zleva (Z)',
   E: 'Vjezd zprava (V)',
-  N: 'Vjezd ze severu (S)'
+  N: 'Vjezd ze severu (S)',
+  U: 'Druhá trať ze severu (S)',
+  D: 'Druhá trať z jihu (J)'
 };
 
 function byId(id) {
@@ -56,6 +59,12 @@ function lockSegment(x1, y1, x2, y2) {
 
 // Trať před vjezdovým návěstidlem (zámek Line): od okraje mapy k návěstidlu.
 function approachLock(side) {
+  if (isLineSide(side)) {
+    const base = entrySignal(side).base;
+
+    return lockSegment(GEO.diamond.x, GEO.lineEdge[side], base.x, base.y);
+  }
+
   if (side === 'N') {
     const base = entrySignal('N').base;
 
@@ -216,6 +225,17 @@ export class View {
 
   /* ---------- Statická vrstva ---------- */
 
+  // Druhá trať vede svisle přes hlavní kolej; křížení značí čtvereček.
+  lineScene(parts) {
+    const x = GEO.diamond.x;
+    const y = GEO.y0;
+
+    parts.push(svgLine(x, GEO.lineEdge.U, x, GEO.lineEdge.D));
+    parts.push('<rect x="' + (x - 9) + '" y="' + (y - 9) + '" width="18" height="18" fill="none" stroke="#cfd8dc" stroke-width="1.5" transform="rotate(45 ' + x + ' ' + y + ')"/>');
+    parts.push('<text x="' + (x - 10) + '" y="26" text-anchor="end" fill="#fff" font-size="13">↓ druhá trať (S)</text>');
+    parts.push('<text x="' + (x - 10) + '" y="412" text-anchor="end" fill="#fff" font-size="13">druhá trať (J) ↑</text>');
+  }
+
   buildScene(game) {
     const parts = [];
     const hits = [];
@@ -223,6 +243,10 @@ export class View {
 
     parts.push(svgLine(GEO.railMin, GEO.y0, trackStart(0), GEO.y0));
     parts.push(svgLine(trackEnd(0), GEO.y0, GEO.railMax, GEO.y0));
+
+    if (game.st.line) {
+      this.lineScene(parts);
+    }
 
     tracks.forEach((t) => {
       const y = rowY(t.row);
@@ -320,7 +344,8 @@ export class View {
     byId('dyn').innerHTML = out.join('');
   }
 
-  // Zamčené úseky: koleje (zámek T), zhlaví stanice (Th) a přibližovací trať před návěstidlem (Line).
+  // Zamčené úseky: koleje (zámek T), zhlaví stanice (Th), přibližovací trať před návěstidlem (Line)
+  // a křížení tratní (zámek X).
   drawLockedTracks(game, out) {
     game.st.tracks.forEach((t) => {
       if (game.owner['T' + t.row]) {
@@ -337,14 +362,19 @@ export class View {
         out.push(headLock(game, side));
       }
     });
+
+    if (game.owner.X) {
+      out.push('<circle cx="' + GEO.diamond.x + '" cy="' + GEO.y0 + '" r="20" fill="#f1c40f" opacity="0.4"/>');
+    }
   }
 
   // Požadovaná kolej vlaku, který čeká před návěstidlem na cestu, je označená modrou čárkovanou čárou.
+  // Vlaky druhé tratě kolej nemají.
   drawPlannedTracks(game, out) {
     entrySides(game).forEach((side) => {
       const train = game.findEntering(side);
 
-      if (!train || train.state !== 'approach') {
+      if (!train || train.state !== 'approach' || train.planRow === null) {
         return;
       }
 
@@ -396,7 +426,7 @@ export class View {
       }
 
       const head = posAt(t.path, t.s);
-      const arriving = t.state === 'approach' || t.state === 'entering';
+      const arriving = (t.state === 'approach' || t.state === 'entering') && !t.line;
       const text = t.no + ' → ' + sideName(t.to) + (arriving ? ' · kolej ' + t.planName : '');
 
       out.push('<text x="' + head.x + '" y="' + (head.y - 12) + '" fill="#fff" font-size="11" text-anchor="middle">' + text + '</text>');
@@ -441,7 +471,8 @@ export class View {
   }
 
   // Tlačítka vjezdu ukazují nejbližší vlak se směrem a požadovanou kolejí, i když se zatím neobjevil
-  // (cestu lze postavit předem). Požadovaná kolej je po výběru strany zvýrazněná.
+  // (cestu lze postavit předem). Požadovaná kolej je po výběru strany zvýrazněná. Vlak druhé tratě
+  // kolej nemá, jeho tlačítko rovnou postaví cestu přes křížení.
   updateButtons(game, ui) {
     const target = ui.selectedSide ? game.findEntering(ui.selectedSide) : null;
 
@@ -449,7 +480,8 @@ export class View {
       const side = b.getAttribute('data-sidebtn');
       const train = game.findEntering(side);
       const early = train && train.state === 'waiting' ? ', předem ' + fmtTime(train.arrT, false) : '';
-      const info = train ? ' – ' + train.no + ' (' + directionText(train) + ', kolej ' + train.planName + early + ')' : '';
+      const where = train && !train.line ? ', kolej ' + train.planName : '';
+      const info = train ? ' – ' + train.no + ' (' + directionText(train) + where + early + ')' : '';
 
       b.classList.toggle('active', ui.selectedSide === side);
       b.textContent = ENTRY_LABELS[side] + info;
