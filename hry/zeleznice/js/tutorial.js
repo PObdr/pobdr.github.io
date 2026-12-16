@@ -38,7 +38,7 @@ const STEPS = [
     done: (s) => ['stopped', 'departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjede počátkem sloupce „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavřete tlačítkem „Přejezd V“. Závory se spustí po krátké výstraže.',
+    text: 'Vlak odjede nejdříve v čase uvedeném ve sloupci „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavřete tlačítkem „Přejezd V“. Závory se spustí po krátké výstraže.',
     done: (s) => s.game.crossings.E.state === 'closed'
   },
   {
@@ -46,7 +46,7 @@ const STEPS = [
     done: (s) => Boolean(s.os.route && s.os.route.mode === 'depart') || ['departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjíždí. Když přejezd přejede, znovu ho otevřete, ať auta nevystají zbytečně.',
+    text: 'Vlak odjíždí. Když přejezd přejede, znovu ho otevřete, ať auta nevčekají zbytečně.',
     done: (s) => s.os.state === 'done' && crossingOpen(s)
   },
   {

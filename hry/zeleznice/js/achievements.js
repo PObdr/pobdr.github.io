@@ -37,7 +37,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'network',
     name: 'Dispečer sítě',
-    desc: 'Zvládni všechny tři stanice.',
+    desc: 'Zvládni Lipovou, Středov i Uzlov.',
     test: (c, has) => has('lipova') && has('stredov') && has('uzlov')
   },
   {
@@ -55,7 +55,7 @@ export const ACHIEVEMENTS = [
   {
     id: 'roads',
     name: 'Plynulá silnice',
-    desc: 'Dokonči směnu na stanici s přejezdem s čekáním aut do 2 auto-minut.',
+    desc: 'Dokonči směnu na stanici s přejezdem se zbytečným čekáním aut do 2 auto-minut.',
     test: (c) => c.completed && c.hasCrossings && c.roadWait <= 120
   },
   {

@@ -27,7 +27,7 @@ function pickType() {
   return TYPES[0];
 }
 
-// braking: vozidlo jede pomaleji než by chtělo; waited: jak dlouho stojí;
+// braking: vozidlo jede pomaleji, než by chtělo; waited: jak dlouho stojí;
 // engineOff: motor je vypnutý a vozidlo čeká na otevření závor; startDelay: začátek startu po otevření.
 export function createVehicle(cx, lane, y) {
   const t = pickType();
@@ -52,7 +52,7 @@ function rect(x, y, w, h, fill, rx) {
   return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx || 0) + '" fill="' + fill + '"/>';
 }
 
-// Vozidlo kreslené v místních souřadnicích (čelo dole); jedoucí nahoru se otročí o 180°.
+// Vozidlo kreslené v místních souřadnicích (čelo dole); jedoucí nahoru se otočí o 180°.
 function body(v) {
   const w = v.width;
   const l = v.len;
