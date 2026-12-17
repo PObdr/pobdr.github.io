@@ -10,7 +10,15 @@ import { mountSoundPanel } from './sound-panel.js';
 import { setupMobile, isTouch } from './mobile.js';
 import { CountdownLayer } from './countdown.js';
 import { DaylightLayer } from './daylight.js';
-import { WeatherLayer, WEATHERS, pickWeather, weatherLabel } from './weather.js';
+import {
+  WeatherLayer,
+  WEATHERS,
+  pickWeather,
+  weatherLabel,
+  weatherName,
+  nextWeather,
+  weatherSpan
+} from './weather.js';
 import { StationClock } from './clock.js';
 import { DAYPARTS, phaseOf } from './daytime.js';
 import { Achievements } from './achievements.js';
@@ -170,11 +178,16 @@ export class Controller {
 
     calmRoad(this.game);
 
+    // Zvolené náhodné počasí se během hry mění (weatherMode); ostatní volby zůstávají celý čas stejné.
+    const weatherMode = options.weather === 'random';
+
     this.session = {
       stationId: station.id,
       daypart: options.daypart,
       mode: options.mode,
       weather: pickWeather(options.weather),
+      weatherMode: weatherMode,
+      weatherUntil: weatherMode ? this.game.now + weatherSpan() : Infinity,
       tutorial: Boolean(options.tutorial),
       key: station.id + ':' + options.daypart + ':' + options.mode,
       startSec: parseTime(built.station.start),
@@ -603,6 +616,7 @@ export class Controller {
     this.lastTs = ts;
 
     if (this.game) {
+      this.updateWeather();
       this.game.setWeather(this.activeWeather());
       this.advance(real);
       this.countCrossings();
@@ -623,15 +637,29 @@ export class Controller {
     requestAnimationFrame((next) => this.frame(next));
   }
 
+  // Náhodné počasí: po uplynutí úseku (herní čas) přejde do dalšího počasí a zapíše to do deníku.
+  updateWeather() {
+    const s = this.session;
+
+    if (!s.weatherMode || s.ended || this.game.now < s.weatherUntil) {
+      return;
+    }
+
+    s.weather = nextWeather(s.weather);
+    s.weatherUntil = this.game.now + weatherSpan();
+    this.game.log('Počasí se mění: ' + weatherName(s.weather).toLowerCase() + '.');
+  }
+
   // Počasí, které se právě zobrazuje: vybrané počasí, pokud ho hráč nevypnul.
   activeWeather() {
     return this.ui.weatherOn ? this.session.weather : 'clear';
   }
 
-  // Tlačítko počasí je vidět jen tehdy, když je vybrané jiné než jasné počasí.
+  // Tlačítko počasí je vidět jen tehdy, když je vybrané jiné než jasné počasí; u proměnlivého
+  // počasí je vidět neustále, i když je zrovna jasno.
   updateWeatherButton() {
     const button = byId('weatherBtn');
-    const name = weatherLabel(this.session.weather);
+    const name = weatherLabel(this.session.weather) || (this.session.weatherMode ? weatherName('clear') : '');
 
     button.classList.toggle('hidden', !name);
     button.classList.toggle('active', this.ui.weatherOn);
