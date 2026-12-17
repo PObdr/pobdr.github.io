@@ -1,19 +1,51 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Plocha, kterou počasí pokrývá (včetně okrajů mimo výřez schématu).
-const AREA = { x: -40, y: -20, w: 1240, h: 460 };
+// Plocha, kterou počasí pokrývá: mnohem větší než výřez schématu (–40 až 1200 na šířku, 0 až 420
+// na výšku), aby pršelo a sněžilo i na okrajích, které se ukáží na širokých nebo vysokých obrazovkách.
+const AREA = { x: -500, y: -300, w: 2240, h: 1020 };
 
-// Přesah vodorovně: déšť se při pádu posouvá doleva, proto je potřeba i plocha vpravo.
-const SLANT_MARGIN = 140;
+// Déšť se při pádu posouvá doleva: na každé čtyři jednotky výšky přibližně 1,1 jednotky na šířku.
+const RAIN_DX = 5;
+const RAIN_DY = 18;
+const RAIN_SHIFT = AREA.h * RAIN_DX / RAIN_DY;
 
-const RAIN_COUNT = 110;
-const SNOW_COUNT = 70;
-const FOG_CLUSTERS = 18;
+// Více vrstev s různými rychlostmi a hustotou: jejich součet se neopakuje tak zřetelně jako jedna vrstva.
+// dur je doba jednoho průchodu plochou v sekundách.
+const RAIN_LAYERS = [
+  { seed: 1, count: 300, length: 18, width: 1.4, opacity: 0.7, dur: 2.0 },
+  { seed: 2, count: 220, length: 13, width: 1.1, opacity: 0.5, dur: 2.9 },
+  { seed: 3, count: 120, length: 24, width: 1.8, opacity: 0.8, dur: 1.5 }
+];
+
+const SNOW_LAYERS = [
+  { seed: 1, count: 130, rMin: 1.5, rMax: 3, opacity: 0.8, dur: 38, sway: 5.5 },
+  { seed: 2, count: 90, rMin: 2, rMax: 4, opacity: 0.9, dur: 26, sway: 4 },
+  { seed: 3, count: 50, rMin: 3.5, rMax: 5.5, opacity: 0.95, dur: 18, sway: 3 }
+];
+
+// Mlha se rozprostírá po stejném území jako déšť a sníh.
+const FOG_AREA = { x: -300, w: 1800, y: -150, h: 720 };
+const FOG_CLUSTERS = 26;
 const FOG_LAYERS = 3;
 
 // Id vrstvy musí být jiné než id výběru počasí v menu (weather), jinak by prvek ve schématu
 // zastoupil výběr při další hře a počasí by se přestalo měnit.
 const LAYER_ID = 'weatherLayer';
+const STYLE_ID = 'weatherStyle';
+
+// Animace déště a sněhu: pohyb zajišťuje CSS, vrstva se nepřekresluje každý snímek. Dobu průchodu
+// zadává každá vrstva zvlášť (inline), zde jsou jen klíčové snímky. Za sněhu má tráva bílou barvu.
+const STYLE = '@keyframes wxRain { from { transform: translate(0, 0); } to { transform: translate(' +
+  (-RAIN_SHIFT).toFixed(1) + 'px, ' + AREA.h + 'px); } }' +
+  '@keyframes wxSnow { from { transform: translateY(0); } to { transform: translateY(' + AREA.h + 'px); } }' +
+  '@keyframes wxSway { from { transform: translateX(-18px); } to { transform: translateX(18px); } }' +
+  '#weatherLayer .wx-rain { animation: wxRain linear infinite; }' +
+  '#weatherLayer .wx-snow { animation: wxSnow linear infinite; }' +
+  '#weatherLayer .wx-sway { animation: wxSway ease-in-out infinite alternate; }' +
+  '#weatherLayer.paused .wx-rain, #weatherLayer.paused .wx-snow, #weatherLayer.paused .wx-sway { animation-play-state: paused; }' +
+  '#scheme { transition: background-color 1.5s; }' +
+  '#scheme.snowy { background-color: #dde6ea; }' +
+  '#scheme.rainy { background-color: #223222; }';
 
 export const WEATHERS = [
   { id: 'clear', label: 'Jasno' },
@@ -49,36 +81,55 @@ function tint(color, opacity) {
   return '<rect x="-3000" y="-3000" width="7400" height="6400" fill="' + color + '" opacity="' + opacity + '"/>';
 }
 
-// Dlaždice se opakuje pod sebou, takže posun o její výšku (animace v extras.css) je bez švu.
+// Dlaždice se opakuje pod sebou, takže posun o její výšku je bez švu.
 function tiled(tile) {
   return tile + '<g transform="translate(0 ' + (-AREA.h) + ')">' + tile + '</g>';
 }
 
-function rain() {
+// Zápornou prodlevou začne každá vrstva animaci jinde, aby nebyly vrstvy zarovnané.
+function timing(seed, dur) {
+  return 'animation-duration:' + dur + 's;animation-delay:-' + (noise(seed, 20) * dur).toFixed(2) + 's';
+}
+
+function rainLayer(layer) {
   const lines = [];
+  const slant = layer.length * RAIN_DX / RAIN_DY;
 
-  for (let i = 0; i < RAIN_COUNT; i++) {
-    const x = AREA.x - SLANT_MARGIN + noise(i, 1) * (AREA.w + 2 * SLANT_MARGIN);
-    const y = AREA.y + noise(i, 3) * AREA.h;
+  for (let i = 0; i < layer.count; i++) {
+    const k = i + layer.seed * 1000;
+    const x = AREA.x + noise(k, 1) * (AREA.w + RAIN_SHIFT);
+    const y = AREA.y + noise(k, 3) * AREA.h;
 
-    lines.push('<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + (x - 5).toFixed(1) + '" y2="' + (y + 18).toFixed(1) + '" stroke="#b6d4f0" stroke-width="1.4" opacity="0.7"/>');
+    lines.push('<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + (x - slant).toFixed(1) + '" y2="' + (y + layer.length).toFixed(1) +
+      '" stroke="#b6d4f0" stroke-width="' + layer.width + '" opacity="' + layer.opacity + '"/>');
   }
 
-  return tint('#0d1b2a', 0.2) + '<g class="rain">' + tiled('<g>' + lines.join('') + '</g>') + '</g>';
+  return '<g class="wx-rain" style="' + timing(layer.seed, layer.dur) + '">' + tiled('<g>' + lines.join('') + '</g>') + '</g>';
+}
+
+function snowLayer(layer) {
+  const flakes = [];
+
+  for (let i = 0; i < layer.count; i++) {
+    const k = i + layer.seed * 1000;
+    const x = AREA.x + noise(k, 1) * AREA.w;
+    const y = AREA.y + noise(k, 3) * AREA.h;
+    const r = layer.rMin + noise(k, 5) * (layer.rMax - layer.rMin);
+
+    flakes.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#fff" opacity="' + layer.opacity + '"/>');
+  }
+
+  const sway = '<g class="wx-sway" style="' + timing(layer.seed + 7, layer.sway) + '">' + flakes.join('') + '</g>';
+
+  return '<g class="wx-snow" style="' + timing(layer.seed, layer.dur) + '">' + tiled(sway) + '</g>';
+}
+
+function rain() {
+  return tint('#0d1b2a', 0.2) + RAIN_LAYERS.map(rainLayer).join('');
 }
 
 function snow() {
-  const flakes = [];
-
-  for (let i = 0; i < SNOW_COUNT; i++) {
-    const x = AREA.x + noise(i, 1) * AREA.w;
-    const y = AREA.y + noise(i, 3) * AREA.h;
-    const r = 2 + noise(i, 5) * 2;
-
-    flakes.push('<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#fff" opacity="0.9"/>');
-  }
-
-  return tint('#0d1b2a', 0.1) + '<g class="snow">' + tiled('<g class="sway">' + flakes.join('') + '</g>') + '</g>';
+  return tint('#0d1b2a', 0.04) + SNOW_LAYERS.map(snowLayer).join('');
 }
 
 // Tři různé přechody průhlednosti s nesouměrně posunutým středem, aby měly mraky měkké
@@ -100,8 +151,8 @@ const FOG_DEFS = '<defs>' +
 // Mrak je shluk překrývajících se kulatých chuchvalců různé velikosti rozptýlených po vodorovné
 // elipse, takže má hrbolatý, nepravidelný obrys. Mezi mraky zůstávají průhledná místa.
 function fogCluster(c) {
-  const cx = AREA.x - 60 + noise(c, 6) * (AREA.w + 120);
-  const cy = 15 + noise(c, 7) * 390;
+  const cx = FOG_AREA.x + noise(c, 6) * FOG_AREA.w;
+  const cy = FOG_AREA.y + noise(c, 7) * FOG_AREA.h;
   const spreadX = 90 + noise(c, 8) * 130;
   const spreadY = 22 + noise(c, 9) * 40;
   const puffs = 5 + Math.floor(noise(c, 10) * 5);
@@ -143,10 +194,11 @@ function fog() {
 const BUILDERS = { rain: rain, snow: snow, fog: fog };
 
 // Vrstva počasí: déšť, sníh nebo mlha nad schématem, pod nočním ztmavením.
-// Značky se sestaví jen jednou při změně počasí a pohyb zajistí CSS animace (extras.css),
-// takže se vrstva nepřekresluje každý snímek. Při pauze hry se animace zastaví.
+// Značky se sestaví jen jednou při změně počasí a pohyb zajišťuje CSS animace, takže se vrstva nepřekresluje
+// každý snímek. Při pauze hry se animace zastaví. Za sněhu a déště mění barvu trávy (pozadí schématu).
 export class WeatherLayer {
   constructor(svg, before) {
+    this.svg = svg;
     this.group = document.createElementNS(SVG_NS, 'g');
     this.group.setAttribute('id', LAYER_ID);
     this.group.setAttribute('pointer-events', 'none');
@@ -154,6 +206,14 @@ export class WeatherLayer {
     this.current = '';
     this.lastNow = null;
     this.paused = null;
+
+    if (!document.getElementById(STYLE_ID)) {
+      const style = document.createElement('style');
+
+      style.id = STYLE_ID;
+      style.textContent = STYLE;
+      document.head.appendChild(style);
+    }
   }
 
   render(game, id) {
@@ -162,6 +222,8 @@ export class WeatherLayer {
 
       this.group.innerHTML = build ? build() : '';
       this.current = id;
+      this.svg.classList.toggle('snowy', id === 'snow');
+      this.svg.classList.toggle('rainy', id === 'rain');
     }
 
     // Hra stojí, pokud se herní čas od minulého snímku nezměnil.
