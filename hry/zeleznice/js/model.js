@@ -19,6 +19,15 @@ const ENGINE_OFF_AFTER = 40;
 // Křížení tratí se uvolní, až konec vlaku přejede jeho střed o tuto vzdálenost.
 const DIAMOND_CLEARANCE = 16;
 
+// Sníh na silnici: každý jízdní pruh je rozdělen na úsek (buňky) od y = top; pokryv 0 až 1. Za sněžení
+// narůstá (SNOW_BUILD za hernÍ sekundu), jinak taje (SNOW_MELT), sypač ho odhrne. Sypač se mezi
+// vozidla dostane s pravděpodobností PLOW_CHANCE při každém vjezdu na silnici, nejvýše jeden na silnici.
+export const ROAD_SNOW = { top: -20, cell: 20, count: 22 };
+const SNOW_BUILD = 1 / 150;
+const SNOW_MELT = 1 / 400;
+const SNOW_START = 0.9;
+const PLOW_CHANCE = 0.05;
+
 const ENTRY_WORDS = { W: 'zleva', E: 'zprava', N: 'ze severu', U: 'ze severu po druhé trati', D: 'z jihu po druhé trati' };
 const APPROACH_WORDS = { W: 'západu', E: 'východu', N: 'severu', U: 'severu po druhé trati', D: 'jihu po druhé trati' };
 
@@ -29,6 +38,10 @@ function needsReverse(side, to) {
   const leavesAtEast = to === 'E';
 
   return arrivedAtEast !== leavesAtEast;
+}
+
+function emptyLane() {
+  return new Array(ROAD_SNOW.count).fill(0);
 }
 
 // Model hry: žádná práce s DOM, pouze stav a pravidla provozu.
@@ -44,9 +57,11 @@ export class Game {
     this.now = parseTime(station.start);
     this.owner = {};
     this.crossings = {};
+    this.roadSnow = {};
     this.vehicles = [];
     this.logs = [];
     this.records = [];
+    this.weather = 'clear';
 
     // Zbytečné čekání aut (rozhoduje o bodech) a čekání celkem, v auto-sekundách.
     this.roadWait = 0;
@@ -57,9 +72,32 @@ export class Game {
 
     station.crossings.forEach((id) => {
       this.crossings[id] = { id: id, state: 'open', p: 0, timer: 8, warn: 0 };
+      this.roadSnow[id] = { A: emptyLane(), B: emptyLane() };
     });
 
     this.log('Směna začíná ve stanici ' + station.name + '.', 'good');
+  }
+
+  // Aktuální počasí (z řadče): ovlivňuje jen sníh na silnicích a sypače. Při prvním sněžení je
+  // silnice už z větší části posetá sněhem, aby se hra nemusela čekat, až naměte.
+  setWeather(weather) {
+    if (weather === this.weather) {
+      return;
+    }
+
+    this.weather = weather;
+
+    if (weather === 'snow') {
+      Object.keys(this.roadSnow).forEach((id) => {
+        ['A', 'B'].forEach((lane) => {
+          const cells = this.roadSnow[id][lane];
+
+          cells.forEach((c, i) => {
+            cells[i] = Math.max(c, SNOW_START);
+          });
+        });
+      });
+    }
   }
 
   // Vlak se objeví tak brzy, aby při včas postavené cestě dorazil na plánovanou kolej přesně podle
@@ -648,7 +686,12 @@ export class Game {
     }
   }
 
-  // Na každé straně silnice se objeví jedno vozidlo, je-li u okraje volné místo.
+  hasPlow(crossingId) {
+    return this.vehicles.some((v) => v.cx === crossingId && v.type === 'plow');
+  }
+
+  // Na každé straně silnice se objeví jedno vozidlo, je-li u okraje volné místo. Za sněžení to
+  // občas bude sypač (nejvýše jeden na silnici).
   spawnVehicles(crossingId) {
     [['A', -40], ['B', 460]].forEach(([lane, y]) => {
       const occupied = this.vehicles.some((o) => {
@@ -656,7 +699,46 @@ export class Game {
       });
 
       if (!occupied) {
-        this.vehicles.push(createVehicle(crossingId, lane, y));
+        const plow = this.weather === 'snow' && !this.hasPlow(crossingId) && Math.random() < PLOW_CHANCE;
+
+        this.vehicles.push(createVehicle(crossingId, lane, y, plow ? 'plow' : undefined));
+      }
+    });
+  }
+
+  // Sníh na silnicích: za sněžení přibývá, jinak taje.
+  stepRoadSnow(dt) {
+    const snowing = this.weather === 'snow';
+
+    Object.keys(this.roadSnow).forEach((id) => {
+      ['A', 'B'].forEach((lane) => {
+        const cells = this.roadSnow[id][lane];
+
+        for (let i = 0; i < cells.length; i++) {
+          cells[i] = snowing ? Math.min(1, cells[i] + dt * SNOW_BUILD) : Math.max(0, cells[i] - dt * SNOW_MELT);
+        }
+      });
+    });
+  }
+
+  // Sypač odhrne sníh ve svém jízdním pruhu od zadní hrany po radlici před sebou.
+  plowRoad(v) {
+    const lanes = this.roadSnow[v.cx];
+    const dir = v.lane === 'A' ? 1 : -1;
+    const a = v.y - dir * v.len / 2;
+    const b = v.y + dir * (v.len / 2 + 4);
+    const from = Math.min(a, b);
+    const to = Math.max(a, b);
+
+    if (!lanes) {
+      return;
+    }
+
+    lanes[v.lane].forEach((c, i) => {
+      const center = ROAD_SNOW.top + (i + 0.5) * ROAD_SNOW.cell;
+
+      if (center >= from && center <= to) {
+        lanes[v.lane][i] = 0;
       }
     });
   }
@@ -738,6 +820,10 @@ export class Game {
       v.braking = moved < v.speed * dt * 0.9;
       v.waited = waiting ? v.waited + dt : 0;
       v.y = ny;
+
+      if (v.type === 'plow') {
+        this.plowRoad(v);
+      }
 
       if (waiting && onRoad) {
         this.countRoadWait(v, dt);
@@ -943,6 +1029,7 @@ export class Game {
 
     Object.keys(this.crossings).forEach((id) => this.stepCrossing(this.crossings[id], dt));
 
+    this.stepRoadSnow(dt);
     this.stepVehicles(dt);
     this.trains.forEach((t) => this.stepTrain(t, dt));
 
