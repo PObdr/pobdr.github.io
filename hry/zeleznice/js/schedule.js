@@ -1,23 +1,29 @@
 import { GEO, KINDS } from './config.js';
 import { DAYPARTS, passengerFactor, freightFactor } from './daytime.js';
 import { opposite } from './geometry.js';
+import { composeTrain } from './fleet.js';
 
 // Čísla vlaků pro jednotlivé stanice a hustota provozu (1 = střední stanice).
-const DEFAULT_PROFILE = { intensity: 1, numbers: { Os: 7100, Sp: 2000, R: 700, Ex: 570, Nex: 70100 } };
+const DEFAULT_PROFILE = { intensity: 1, numbers: { Os: 7100, Sp: 2000, R: 700, Ex: 570, SC: 500, Nex: 70100 } };
 
 const PROFILES = {
-  lipova: { intensity: 0.75, numbers: { Os: 4500, Sp: 1700, R: 640, Ex: 550, Nex: 51100 } },
-  stredov: { intensity: 1, numbers: { Os: 5100, Sp: 1800, R: 645, Ex: 530, Nex: 52200 } },
-  uzlov: { intensity: 1.4, numbers: { Os: 6100, Sp: 1900, R: 650, Ex: 560, Nex: 61500 } },
-  krizov: { intensity: 0.9, numbers: { Os: 8100, Sp: 2100, R: 800, Ex: 800, Nex: 80300 } }
+  lipova: { intensity: 0.75, numbers: { Os: 4500, Sp: 1700, R: 640, Ex: 550, SC: 510, Nex: 51100 } },
+  stredov: { intensity: 1, numbers: { Os: 5100, Sp: 1800, R: 645, Ex: 530, SC: 520, Nex: 52200 } },
+  uzlov: { intensity: 1.4, numbers: { Os: 6100, Sp: 1900, R: 650, Ex: 560, SC: 530, Nex: 61500 } },
+  krizov: { intensity: 0.9, numbers: { Os: 8100, Sp: 2100, R: 800, Ex: 800, SC: 540, Nex: 80300 } }
 };
 
 // Vlaky druhé tratě mají čísla posunutá o tuto hodnotu, aby se nepletly s vlaky hlavní tratě.
 const LINE_NUMBER_SHIFT = 1000;
 
-// Kolem průjezdu vlaku druhé tratě křížením nemůže jet další vlak druhé tratě (minuty před a po).
+// Kolem průjezdu vlaku druhé tratě křížením nemůže jít další vlak druhé tratě (minuty před a po).
 const LINE_GAP_BEFORE = 3;
 const LINE_GAP_AFTER = 3;
+
+// Rychlíková dávka: podíl expresu (nezaštává), Pendolina SC (zastává), rychlíku R a spěchaného Sp.
+const FAST_EX = 0.2;
+const FAST_SC = 0.35;
+const FAST_R = 0.7;
 
 function mulberry32(seed) {
   let a = seed;
@@ -61,19 +67,24 @@ function vmaxOf(kind) {
 }
 
 // Generátor jízdního řádu: hustota provozu se řídí hodinou dne a vlaky se nesmějí
-// potkat na stejné koleji ani na stejném úseku trati. Všechny časy jsou v minutách.
+// potkat na stejné koleji ani na stejném úseku tratě. Všechny časy jsou v minutách.
 // Stanice s druhou tratí (station.line) dostane navíc průjezdy vlaků po druhé trati.
+// Každý vlak dostane náhodnou soupravu (typ a počet vozů) podle druhu, viz fleet.js.
 export class ScheduleGenerator {
   constructor(station, seed) {
     this.station = station;
     this.profile = PROFILES[station.id] || DEFAULT_PROFILE;
     this.rng = mulberry32(seed);
-    this.counters = { Os: 0, Sp: 0, R: 0, Ex: 0, Nex: 0, line: 0 };
+    this.counters = { Os: 0, Sp: 0, R: 0, Ex: 0, SC: 0, Nex: 0, line: 0 };
     this.lineBusy = { W: [], E: [] };
     this.trackBusy = {};
     this.secondLineBusy = [];
     this.keys = station.line ? ['pair', 'fast', 'freight', 'line'] : ['pair', 'fast', 'freight'];
     this.next = null;
+  }
+
+  numberBase(kind) {
+    return this.profile.numbers[kind] || DEFAULT_PROFILE.numbers[kind];
   }
 
   generate(from, to) {
@@ -143,7 +154,7 @@ export class ScheduleGenerator {
     return kind === 'Os' ? side.concat(main) : main.concat(side);
   }
 
-  // Okna obsazení: úsek trati před vjezdem, úsek trati při odjezdu a kolej.
+  // Okna obsazení: úsek tratě před vjezdem, úsek tratě při odjezdu a kolej.
   plan(kind, side, arr, dwell) {
     const stops = kind !== 'Ex' && kind !== 'Nex';
     const out = opposite(side);
@@ -191,16 +202,19 @@ export class ScheduleGenerator {
   }
 
   makeDef(p) {
-    const base = this.profile.numbers[p.kind];
+    const base = this.numberBase(p.kind);
 
     this.counters[p.kind] += 1;
 
     const no = base + this.counters[p.kind] * 2 - (p.side === 'W' ? 1 : 0);
     const track = this.station.tracks.find((t) => t.row === p.row);
+    const unit = composeTrain(p.kind, this.rng, p.stops);
 
     return {
       no: p.kind + ' ' + no,
       kind: p.kind,
+      variant: unit.variant,
+      cars: unit.cars,
       side: p.side,
       time: fmt(p.arr),
       dwell: p.stops ? p.dwell : 0,
@@ -239,10 +253,19 @@ export class ScheduleGenerator {
     return [];
   }
 
-  // Rychlík, spěchaný vlak (zastavují) nebo expres (projíždí).
+  // Rychlíková dávka: expres (projíždí), Pendolino SC, rychlík R a spěchaný Sp (zastavují).
   fastEvent(t) {
     const r = this.rng();
-    const kind = r < 0.25 ? 'Ex' : (r < 0.65 ? 'R' : 'Sp');
+    let kind = 'Sp';
+
+    if (r < FAST_EX) {
+      kind = 'Ex';
+    } else if (r < FAST_SC) {
+      kind = 'SC';
+    } else if (r < FAST_R) {
+      kind = 'R';
+    }
+
     const side = this.rng() < 0.5 ? 'W' : 'E';
 
     return this.single(kind, side, t, 1 + Math.floor(this.rng() * 2));
@@ -275,11 +298,14 @@ export class ScheduleGenerator {
   makeLineDef(kind, side, at) {
     this.counters.line += 1;
 
-    const no = this.profile.numbers[kind] + LINE_NUMBER_SHIFT + this.counters.line * 2 - (side === 'U' ? 1 : 0);
+    const no = this.numberBase(kind) + LINE_NUMBER_SHIFT + this.counters.line * 2 - (side === 'U' ? 1 : 0);
+    const unit = composeTrain(kind, this.rng, false);
 
     return {
       no: kind + ' ' + no,
       kind: kind,
+      variant: unit.variant,
+      cars: unit.cars,
       side: side,
       to: opposite(side),
       time: fmt(at),
