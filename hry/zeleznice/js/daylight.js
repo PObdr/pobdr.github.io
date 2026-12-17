@@ -15,18 +15,17 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Osvětlovací střápy: místo střápů mimo koleje (nad horní a pod dolní koleí), směry paprsků ve stupních
-// (90 = dolů, –90 = nahoru), jejich délka a šířka. Svítí jen v noci. Každý paprsek má vlastní žárovku
-// na hlavě střápu, která je ve směru paprsku kousek od středu (MAST_LAMP_OFFSET).
+// Osvětlovací střápy: místo střápů mimo koleje (nad horní a pod dolní koleí). Hlava střápu má čtyři
+// žárovky vedle sebe v řadě (dx je jejich vodorovný posun od středu) a každá svítí vlastním paprskem:
+// krajní šikmě ven, střední téměř rovně. angle je směr ve stupních (90 = dolů, –90 = nahoru), délka
+// a šířka jsou v jednotkách schématu. Svítí jen v noci.
 const MAST_OFFSET_TOP = 46;
 const MAST_OFFSET_BOTTOM = 52;
-const MAST_LAMP_OFFSET = 6;
-const MAST_BEAMS = [
-  { angle: 20, length: 230 },
-  { angle: 55, length: 280 },
-  { angle: 90, length: 310 },
-  { angle: 125, length: 280 },
-  { angle: 160, length: 230 }
+const MAST_LAMPS = [
+  { dx: -9, angle: 150, length: 250 },
+  { dx: -3, angle: 110, length: 310 },
+  { dx: 3, angle: 70, length: 310 },
+  { dx: 9, angle: 30, length: 250 }
 ];
 const MAST_BEAM_HALF_WIDTH = 55;
 
@@ -119,8 +118,8 @@ export class DaylightLayer {
   }
 
   // Vysoké osvětlovací střápy: tři střápy mimo koleje (u západího a východního zhlaví nad stanicí, uprostřed
-  // pod ní). Každá má stejně žárovek jako paprsků (pět), každý paprsek vychází ze své žárovky a směřuje
-  // jinam, takže společně osvětlí stáče.
+  // pod ní). Každá má čtyři žárovky vedle sebe a každá žárovka svítí vlastním paprskem jiným směrem,
+  // takže společně osvětlí stáče. Dolní střáp svítí nahoru (zrcadlově).
   mastLights(game, dark) {
     const rows = game.st.tracks.map((t) => t.row);
     const top = rowY(Math.min(...rows)) - MAST_OFFSET_TOP;
@@ -134,15 +133,14 @@ export class DaylightLayer {
 
     masts.forEach((m) => {
       out.push(glow(m.x, m.y, 36, 'glowAmber', dark));
-      out.push('<circle cx="' + m.x + '" cy="' + m.y + '" r="5" fill="#2b2b2b" stroke="#777"/>');
+      out.push('<rect x="' + (m.x - 12) + '" y="' + (m.y - 3.5) + '" width="24" height="7" rx="2" fill="#2b2b2b" stroke="#777"/>');
 
-      MAST_BEAMS.forEach((beam) => {
-        const angle = m.dir * beam.angle * Math.PI / 180;
-        const lx = m.x + Math.cos(angle) * MAST_LAMP_OFFSET;
-        const ly = m.y + Math.sin(angle) * MAST_LAMP_OFFSET;
+      MAST_LAMPS.forEach((l) => {
+        const angle = m.dir * l.angle * Math.PI / 180;
+        const lx = m.x + l.dx;
 
-        out.push(cone(lx, ly, angle, beam.length, MAST_BEAM_HALF_WIDTH, dark * 0.5, false, 'coneAmber'));
-        out.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.2" fill="#ffb347"/>');
+        out.push(cone(lx, m.y, angle, l.length, MAST_BEAM_HALF_WIDTH, dark * 0.5, false, 'coneAmber'));
+        out.push('<circle cx="' + lx + '" cy="' + m.y + '" r="2.2" fill="#ffb347"/>');
       });
     });
 
