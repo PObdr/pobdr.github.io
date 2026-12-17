@@ -54,9 +54,6 @@ const GAME_OVER_TEXT = {
 // Na dotykovém zařízení se klikací oblasti ve schématu zvětší tolikrát, aby se do nich trefil prst.
 const TOUCH_GROW = 1.7;
 
-// Sníh na silnici se nekreslí na kolejích přejezdu (vzdálenost od osy hlavní koleje).
-const RAIL_CLEAR = 12;
-
 function byId(id) {
   return document.getElementById(id);
 }
@@ -332,25 +329,31 @@ export class View {
   }
 
   // Sníh na silnicích: každý jízdní pruh je rozdělen na úsky s vlastním pokryvem (model), který
-  // odhrnuje sypač. Kreslí se pod vlaky, aby úsek s koleí zůstal vidět.
+  // odhrnuje sypač. Sníh leží i na přejezdu; kolej přes přejezd se překreslí nad ním, aby zůstala vidět
+  // (kreslí se pod vlaky).
   drawRoadSnow(game, out) {
     Object.keys(game.crossings).forEach((id) => {
       const x = GEO.cross[id];
+      let snowy = false;
 
       ['A', 'B'].forEach((lane) => {
         const left = lane === 'A' ? x - 14 : x;
 
         game.roadSnow[id][lane].forEach((cover, i) => {
           const y = ROAD_SNOW.top + i * ROAD_SNOW.cell;
-          const center = y + ROAD_SNOW.cell / 2;
 
-          if (cover < 0.04 || Math.abs(center - GEO.y0) < RAIL_CLEAR) {
+          if (cover < 0.04) {
             return;
           }
 
+          snowy = true;
           out.push('<rect x="' + left + '" y="' + y + '" width="14" height="' + (ROAD_SNOW.cell + 0.6) + '" fill="#f4f8fb" opacity="' + (cover * 0.9).toFixed(2) + '"/>');
         });
       });
+
+      if (snowy) {
+        out.push(svgLine(x - 14, GEO.y0, x + 14, GEO.y0));
+      }
     });
   }
 
