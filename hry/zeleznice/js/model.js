@@ -19,8 +19,14 @@ const ENGINE_OFF_AFTER = 40;
 // Křížení tratí se uvolní, až konec vlaku přejede jeho střed o tuto vzdálenost.
 const DIAMOND_CLEARANCE = 16;
 
+// Zablokované nádraží: stav se kontroluje v tomto odstupu (herní sekundy) a když trvá aspoň po dobu
+// GRIDLOCK_AFTER, hra končí. Dokud se něco hýbe nebo hráč může nějakou cestu postavit, k zablokování
+// nedojde.
+const GRIDLOCK_CHECK = 5;
+const GRIDLOCK_AFTER = 20;
+
 // Sníh na silnici: každý jízdní pruh je rozdělen na úsek (buňky) od y = top; pokryv 0 až 1. Za sněžení
-// narůstá (SNOW_BUILD za hernÍ sekundu), jinak taje (SNOW_MELT), sypač ho odhrne. Sypač se mezi
+// narůstá (SNOW_BUILD za herní sekundu), jinak taje (SNOW_MELT), sypač ho odhrne. Sypač se mezi
 // vozidla dostane s pravděpodobností PLOW_CHANCE při každém vjezdu na silnici, nejvýše jeden na silnici.
 export const ROAD_SNOW = { top: -20, cell: 20, count: 22 };
 const SNOW_BUILD = 1 / 150;
@@ -67,6 +73,11 @@ export class Game {
     this.roadWait = 0;
     this.roadWaitTotal = 0;
     this.finished = false;
+
+    // gameOver je prázdný, nebo důvod předčasného konce hry (gridlock = zablokované nádraží).
+    this.gameOver = '';
+    this.stuckFor = 0;
+    this.lastGridCheck = this.now;
     this.notice = '';
     this.trains = station.trains.map((d) => this.createTrain(d, rowByName));
 
@@ -302,15 +313,19 @@ export class Game {
   }
 
   // Vlaky ze severu a na sever mohou jen na vybrané koleje stanice (station.north.rows).
-  checkNorthTrack(t, row) {
+  northAllows(t, row) {
     const north = this.st.north;
 
-    if (!north || (t.side !== 'N' && t.to !== 'N') || north.rows.includes(row)) {
+    return !north || (t.side !== 'N' && t.to !== 'N') || north.rows.includes(row);
+  }
+
+  checkNorthTrack(t, row) {
+    if (this.northAllows(t, row)) {
       return true;
     }
 
     this.notice = t.no + ' jede ' + (t.side === 'N' ? 'ze severu' : 'na sever') +
-      ' a musí použít kolej ' + north.rows.map((r) => this.trackName(r)).join(', ') + '.';
+      ' a musí použít kolej ' + this.st.north.rows.map((r) => this.trackName(r)).join(', ') + '.';
 
     return false;
   }
@@ -606,6 +621,87 @@ export class Game {
 
     t.route = null;
     this.log('Zrušena cesta pro ' + t.no + '.');
+  }
+
+  /* ---------- Zablokované nádraží ---------- */
+
+  // Dalo by se vlaku, který čeká před návěstidlem, postavit vjezd na některou kolej (nebo na druhé trati
+  // přes křížení)? Zkouší se jen zámky, nic se nestáví.
+  canEnter(t) {
+    if (t.line) {
+      return !this.findBusy(t, ['X', 'Line' + t.to]);
+    }
+
+    return this.st.tracks.some((track) => {
+      if (!this.northAllows(t, track.row)) {
+        return false;
+      }
+
+      const locks = ['Th' + t.side, 'T' + track.row];
+      const path = buildPath(t.side, 'enter', track.row, t.len, t.to, t.stop);
+
+      this.withDiamond(path, locks, []);
+
+      return !this.findBusy(t, locks);
+    });
+  }
+
+  // Dalo by se stojícímu vlaku postavit odjezdová cesta?
+  canDepart(t) {
+    const locks = ['Th' + t.to, 'Line' + t.to];
+    const path = buildPath(t.side, t.reverse ? 'reverse' : 'depart', t.row, t.len, t.to, t.stop);
+
+    this.withDiamond(path, locks, []);
+
+    return !this.findBusy(t, locks);
+  }
+
+  // Nádraží je zablokované, když se žádný vlak nepohybuje ani nemá postavenou cestu a zároveň ani jeden
+  // čekající vlak (stojící na koleji nebo před návěstidlem) nemůže dostat cestu, protože ji brání zámky
+  // ostatních. Hráč už nemá čím pohnout.
+  isGridlocked() {
+    const live = this.trains.filter((t) => t.state !== 'waiting' && t.state !== 'done');
+
+    if (live.some((t) => t.route || ['entering', 'running', 'departing'].includes(t.state))) {
+      return false;
+    }
+
+    const waiting = live.filter((t) => t.state === 'stopped' || t.state === 'approach');
+
+    if (!waiting.length) {
+      return false;
+    }
+
+    return waiting.every((t) => (t.state === 'stopped' ? !this.canDepart(t) : !this.canEnter(t)));
+  }
+
+  // Kontrola zablokování v pravidelných odstupech; při trvalém zablokování hra končí.
+  checkGridlock() {
+    if (this.finished || this.now - this.lastGridCheck < GRIDLOCK_CHECK) {
+      return;
+    }
+
+    const elapsed = this.now - this.lastGridCheck;
+
+    this.lastGridCheck = this.now;
+
+    if (!this.isGridlocked()) {
+      this.stuckFor = 0;
+
+      return;
+    }
+
+    if (this.stuckFor === 0) {
+      this.log('Nádraží je zablokované: žádný vlak se nemůže pohnout.', 'bad');
+    }
+
+    this.stuckFor += elapsed;
+
+    if (this.stuckFor >= GRIDLOCK_AFTER) {
+      this.gameOver = 'gridlock';
+      this.finished = true;
+      this.log('Konec hry: nádraží se zablokovalo.', 'bad');
+    }
   }
 
   /* ---------- Přejezdy a silnice ---------- */
@@ -1032,6 +1128,7 @@ export class Game {
     this.stepRoadSnow(dt);
     this.stepVehicles(dt);
     this.trains.forEach((t) => this.stepTrain(t, dt));
+    this.checkGridlock();
 
     if (!this.finished && this.trains.every((t) => t.state === 'done')) {
       this.finished = true;

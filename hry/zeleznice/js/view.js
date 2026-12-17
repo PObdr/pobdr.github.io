@@ -46,6 +46,11 @@ const ENTRY_LABELS = {
   D: 'Druhá trať z jihu (J)'
 };
 
+// Zpráva na výsledcích, když hra skončila předčasně.
+const GAME_OVER_TEXT = {
+  gridlock: 'Konec hry: nádraží se zablokovalo, žádný vlak se už nemohl pohnout.'
+};
+
 // Na dotykovém zařízení se klikací oblasti ve schématu zvětší tolikrát, aby se do nich trefil prst.
 const TOUCH_GROW = 1.7;
 
@@ -196,7 +201,10 @@ export class View {
   }
 
   showResults(game) {
+    const over = game.gameOver ? '<p style="color:#ff8a80"><strong>' + GAME_OVER_TEXT[game.gameOver] + '</strong></p>' : '';
+
     byId('resultsBody').innerHTML =
+      over +
       '<p>Celkem bodů: <strong>' + game.totalScore() + '</strong> (z ' + game.trains.length * 100 + ')</p>' +
       roadWaitLine(game) +
       recordsTable(game);
