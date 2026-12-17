@@ -35,7 +35,8 @@ const BEACON_SPIN_MS = 1400;
 const BEACON_BEAM_LENGTH = 52;
 const BEACON_BEAM_HALF_WIDTH = 13;
 
-// Za deště, sněhu a mlhy svítí auta i přes den, jako by byla tma tohoto stupně (0 až 1). Stanice nesvítí.
+// Za deště, sněhu a mlhy svítí auta a vlaky i přes den, jako by byla tma tohoto stupně (0 až 1).
+// Stanice (návěstidla, přejezdy, nástupiště, stožáry) nesvítí.
 const BAD_WEATHER = ['rain', 'snow', 'fog'];
 const WEATHER_VEHICLE_LIGHT = 0.6;
 
@@ -126,7 +127,7 @@ function mastPositions(game) {
 }
 
 // Vrstva světla: stožáry (vidět i ve dne), ztmavení v noci a světla stožárů, návěstidel, přejezdů,
-// vlaků a aut. Auta svítí i za děště, sněhu a mlhy.
+// vlaků a aut. Auta a vlaky svítí i za děště, sněhu a mlhy.
 export class DaylightLayer {
   constructor(svg, before) {
     this.group = document.createElementNS(SVG_NS, 'g');
@@ -138,7 +139,7 @@ export class DaylightLayer {
   render(game) {
     const dark = darkness(game.now);
     const parts = [DEFS];
-    const vehicleLevel = BAD_WEATHER.includes(game.weather) ? Math.max(dark, WEATHER_VEHICLE_LIGHT) : dark;
+    const moverLevel = BAD_WEATHER.includes(game.weather) ? Math.max(dark, WEATHER_VEHICLE_LIGHT) : dark;
 
     parts.push(this.mastBodies(game));
 
@@ -148,11 +149,11 @@ export class DaylightLayer {
       parts.push(OVERLAY + color + '" opacity="' + (dark * 0.62).toFixed(3) + '"/>');
       parts.push(this.mastLights(game, dark));
       parts.push(this.platformLights(game, dark));
-      parts.push(this.trainLights(game, dark));
     }
 
-    if (vehicleLevel > 0.02) {
-      parts.push(this.vehicleLights(game, vehicleLevel));
+    if (moverLevel > 0.02) {
+      parts.push(this.trainLights(game, moverLevel));
+      parts.push(this.vehicleLights(game, moverLevel));
     }
 
     if (dark > 0.02) {
@@ -217,8 +218,9 @@ export class DaylightLayer {
     return out.join('');
   }
 
-  // Čelní světla vlaku jako kužel ve směru jízdy, zadní světlo jako červený bod.
-  trainLights(game, dark) {
+  // Čelní světla vlaku jako kužel ve směru jízdy, zadní světlo jako červený bod. Parametr level je síla
+  // světla (v noci tma, za špatného počasí nejméně WEATHER_VEHICLE_LIGHT).
+  trainLights(game, level) {
     const out = [];
 
     game.trains.forEach((t) => {
@@ -229,8 +231,8 @@ export class DaylightLayer {
       const head = posAt(t.path, t.s);
       const tail = posAt(t.path, t.s - t.len);
 
-      out.push(cone(head.x + Math.cos(head.a) * 2, head.y + Math.sin(head.a) * 2, head.a, 70, 20, dark * 0.9, true));
-      out.push(glow(tail.x, tail.y, 8, 'glowRed', dark));
+      out.push(cone(head.x + Math.cos(head.a) * 2, head.y + Math.sin(head.a) * 2, head.a, 70, 20, level * 0.9, true));
+      out.push(glow(tail.x, tail.y, 8, 'glowRed', level));
     });
 
     return out.join('');
