@@ -30,8 +30,10 @@ const MAST_LAMPS = [
 const MAST_BEAM_HALF_WIDTH = 55;
 
 // Maják sypače: dva protilehlé kužely, které se otáčejí dokola (jedno otočení trvá BEACON_SPIN_MS ms)
-// a jsou vidět jen v té chvíli, kdy maják právě svítí (blikání určuje vehicles.js).
-const BEACON_SPIN_MS = 1400;
+// a jsou vidět jen v té chvíli, kdy maják právě svítí (blikání určuje vehicles.js, jedno bliknutí
+// a zhasnutí trvá 700 ms). Doba otočení nesmí být násobkem ani dělitelem 700 ms, jinak by kužel při
+// každém zablesku směrořoval do stejných několika směrů; 1130 ms dává pořád jiný úhel.
+const BEACON_SPIN_MS = 1130;
 const BEACON_BEAM_LENGTH = 52;
 const BEACON_BEAM_HALF_WIDTH = 13;
 
