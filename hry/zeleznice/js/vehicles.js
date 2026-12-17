@@ -10,9 +10,6 @@ const TYPES = [
   { type: 'plow', weight: 0, len: 30, width: 12, speed: 2, colors: ['#e67e22'] }
 ];
 
-// Majak sypače bliká v reálném čase (ms), nezávisle na rychlosti herního času.
-const BEACON_BLINK_MS = 320;
-
 function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
@@ -58,12 +55,11 @@ function rect(x, y, w, h, fill, rx) {
   return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx || 0) + '" fill="' + fill + '"/>';
 }
 
-// Majak sypače: oranžové světlo na střeše kabiny, které střídavě svítí a hásne.
+// Maják sypače: oranžové světlo na střeše kabiny, které svítí neustále (otáčivý kužel v noci kreslí
+// daylight.js).
 function beacon(v) {
-  const on = Math.floor(Date.now() / BEACON_BLINK_MS) % 2 === 0;
-
-  return '<circle cx="0" cy="' + (v.len / 2 - 11) + '" r="' + (on ? 5 : 3) + '" fill="#ff9f1a" opacity="' + (on ? 0.35 : 0.1) + '"/>' +
-    '<circle cx="0" cy="' + (v.len / 2 - 11) + '" r="2" fill="' + (on ? '#ffb300' : '#7a4a00') + '"/>';
+  return '<circle cx="0" cy="' + (v.len / 2 - 11) + '" r="4.5" fill="#ff9f1a" opacity="0.3"/>' +
+    '<circle cx="0" cy="' + (v.len / 2 - 11) + '" r="2" fill="#ffb300"/>';
 }
 
 // Vozidlo kreslené v místních souřadnic (čelo dole); jedoucí nahoru se otočí o 180°.
@@ -124,6 +120,13 @@ function brakeLights(v) {
   return brakeLightOffsets(v).map((dx) => {
     return '<circle cx="' + dx + '" cy="' + (-v.len / 2 + 1) + '" r="1.4" fill="#ff3b30"/>';
   }).join('');
+}
+
+// Poloha majáku sypače ve schématu (ve středu kabiny, ve směru jízdy je čelo vpředu).
+export function beaconY(v) {
+  const dir = v.lane === 'A' ? 1 : -1;
+
+  return v.y + dir * (v.len / 2 - 11);
 }
 
 export function drawVehicle(v, x) {

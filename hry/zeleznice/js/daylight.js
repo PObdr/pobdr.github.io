@@ -1,7 +1,7 @@
 import { GEO } from './config.js';
 import { posAt, rowY, stopX, platformSpan, platformCenter, entrySignal } from './geometry.js';
 import { darkness } from './daytime.js';
-import { brakeLightOffsets } from './vehicles.js';
+import { brakeLightOffsets, beaconY } from './vehicles.js';
 import {
   CROSSING_ACTIVE,
   entrySides,
@@ -15,7 +15,7 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Osvětlovací střápy: místo střápů mimo koleje (nad horní a pod dolní koleí). Hlava střápu má čtyři
+// Osvětlovací stožáry: místo stožárů mimo koleje (nad horní a pod dolní koleí). Hlava stožáru má čtyři
 // žárovky vedle sebe v řadě (dx je jejich vodorovný posun od středu) a každá svítí vlastním paprskem:
 // krajní šikmě ven, střední téměř rovně. angle je směr ve stupních (90 = dolů, –90 = nahoru), délka
 // a šířka jsou v jednotkách schématu. Svítí jen v noci.
@@ -28,6 +28,11 @@ const MAST_LAMPS = [
   { dx: 9, angle: 30, length: 250 }
 ];
 const MAST_BEAM_HALF_WIDTH = 55;
+
+// Maják sypače: dva protilehlé kužely, které se otáčejí dokola (jedno otočení trvá BEACON_SPIN_MS ms).
+const BEACON_SPIN_MS = 1400;
+const BEACON_BEAM_LENGTH = 52;
+const BEACON_BEAM_HALF_WIDTH = 13;
 
 const DEFS =
   '<defs>' +
@@ -88,7 +93,16 @@ function barrierLamp(x, y, lit) {
     '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#ff3b30"/>';
 }
 
-// Vrstva denního světla: ztmavení celé plochy a světla osvětlovacích střápů, návěstidel, přejezdů,
+// Otáčivý maják sypače: tráži svítí oranžová záře a dva protilehlé kužely se otáčejí podle reálného času.
+function rotatingBeacon(x, y, dark) {
+  const spin = (Date.now() % BEACON_SPIN_MS) / BEACON_SPIN_MS * Math.PI * 2;
+
+  return glow(x, y, 14, 'glowAmber', dark * 0.7) +
+    cone(x, y, spin, BEACON_BEAM_LENGTH, BEACON_BEAM_HALF_WIDTH, dark * 0.9, false, 'coneAmber') +
+    cone(x, y, spin + Math.PI, BEACON_BEAM_LENGTH, BEACON_BEAM_HALF_WIDTH, dark * 0.9, false, 'coneAmber');
+}
+
+// Vrstva denního světla: ztmavení celé plochy a světla osvětlovacích stožárů, návěstidel, přejezdů,
 // vlaků a aut.
 export class DaylightLayer {
   constructor(svg, before) {
@@ -117,9 +131,9 @@ export class DaylightLayer {
     this.group.innerHTML = parts.join('');
   }
 
-  // Vysoké osvětlovací střápy: tři střápy mimo koleje (u západího a východního zhlaví nad stanicí, uprostřed
-  // pod ní). Každá má čtyři žárovky vedle sebe a každá žárovka svítí vlastním paprskem jiným směrem,
-  // takže společně osvětlí stáče. Dolní střáp svítí nahoru (zrcadlově).
+  // Vysoké osvětlovací stožáry: tři stožáry mimo koleje (u západího a východního zhlaví nad stanicí, uprostřed
+  // pod ní). Každý má čtyři žárovky vedle sebe a každá žárovka svítí vlastním paprskem jiným směrem,
+  // takže společně osvětlí stáče. Dolní stožár svítí nahoru (zrcadlově).
   mastLights(game, dark) {
     const rows = game.st.tracks.map((t) => t.row);
     const top = rowY(Math.min(...rows)) - MAST_OFFSET_TOP;
@@ -186,11 +200,9 @@ export class DaylightLayer {
   }
 
   // Auta mají dvě světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel.
-  // S vypnutým motorem nesvítí nic; brzdová světla jsou červené body vzadu. Sypač má navíc blikající
-  // oranžový maják.
+  // S vypnutým motorem nesvítí čelová světla; brzdová světla jsou červené body vzadu. Sypač má navíc
+  // otáčivý oranžový maják, který svítí i když stojí.
   vehicleLights(game, dark) {
-    const blink = Math.floor(Date.now() / 320) % 2 === 0;
-
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
       const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
@@ -198,10 +210,10 @@ export class DaylightLayer {
       const rear = v.y - dir * (v.len / 2);
       const angle = dir * Math.PI / 2;
       const brakes = brakeLightOffsets(v).map((dx) => brakeDot(x + dx * dir, rear)).join('');
-      const beacon = v.type === 'plow' && blink ? glow(x, v.y - dir * 3, 16, 'glowAmber', dark) : '';
+      const beacon = v.type === 'plow' ? rotatingBeacon(x, beaconY(v), dark) : '';
 
       if (v.engineOff) {
-        return '';
+        return beacon;
       }
 
       if (v.type === 'motorcycle') {
