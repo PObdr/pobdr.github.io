@@ -11,6 +11,7 @@ import {
   isLineSide
 } from './geometry.js';
 import { stationLayout } from './layout.js';
+import { ROAD_SNOW } from './model.js';
 import { fmtTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { carMarkup } from './rolling-stock.js';
@@ -47,6 +48,9 @@ const ENTRY_LABELS = {
 
 // Na dotykovém zařízení se klikací oblasti ve schématu zvětší tolikrát, aby se do nich trefil prst.
 const TOUCH_GROW = 1.7;
+
+// Sníh na silnici se nekreslí na kolejích přejezdu (vzdálenost od osy hlavní koleje).
+const RAIL_CLEAR = 12;
 
 function byId(id) {
   return document.getElementById(id);
@@ -309,6 +313,7 @@ export class View {
   renderScene(game, ui) {
     const out = [];
 
+    this.drawRoadSnow(game, out);
     this.drawLockedTracks(game, out);
     this.drawPlannedTracks(game, out);
     this.drawRoutes(game, out);
@@ -316,6 +321,29 @@ export class View {
     this.drawTrains(game, out);
     this.drawCrossings(game, out);
     byId('dyn').innerHTML = out.join('');
+  }
+
+  // Sníh na silnicích: každý jízdní pruh je rozdělen na úsky s vlastním pokryvem (model), který
+  // odhrnuje sypač. Kreslí se pod vlaky, aby úsek s koleí zůstal vidět.
+  drawRoadSnow(game, out) {
+    Object.keys(game.crossings).forEach((id) => {
+      const x = GEO.cross[id];
+
+      ['A', 'B'].forEach((lane) => {
+        const left = lane === 'A' ? x - 14 : x;
+
+        game.roadSnow[id][lane].forEach((cover, i) => {
+          const y = ROAD_SNOW.top + i * ROAD_SNOW.cell;
+          const center = y + ROAD_SNOW.cell / 2;
+
+          if (cover < 0.04 || Math.abs(center - GEO.y0) < RAIL_CLEAR) {
+            return;
+          }
+
+          out.push('<rect x="' + left + '" y="' + y + '" width="14" height="' + (ROAD_SNOW.cell + 0.6) + '" fill="#f4f8fb" opacity="' + (cover * 0.9).toFixed(2) + '"/>');
+        });
+      });
+    });
   }
 
   // Zamčené úseky: koleje (zámek T), zhlaví stanice (Th), přibližovací trať před návěstidlem (Line)
@@ -449,7 +477,7 @@ export class View {
     this.updateLog(game);
   }
 
-  // Tlačítka vjezdu ukazují nejbližší vlak se smměrem a požadovanou kolejí, i když se zatím neobjevil
+  // Tlačítka vjezdu ukazují nejbližší vlak se směrem a požadovanou kolejí, i když se zatím neobjevil
   // (cestu lze postavit předem). Požadovaná kolej je po výběru strany zvýrazněná. Vlak druhé tratě
   // kolej nemá, jeho tlačítko rovnou postaví cestu přes křížení.
   updateButtons(game, ui) {

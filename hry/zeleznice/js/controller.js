@@ -603,6 +603,7 @@ export class Controller {
     this.lastTs = ts;
 
     if (this.game) {
+      this.game.setWeather(this.activeWeather());
       this.advance(real);
       this.countCrossings();
       this.view.renderScene(this.game, this.ui);
