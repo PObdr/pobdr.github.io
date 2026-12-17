@@ -1,7 +1,7 @@
 import { GEO } from './config.js';
 import { posAt, rowY, stopX, platformSpan, platformCenter, entrySignal } from './geometry.js';
 import { darkness } from './daytime.js';
-import { brakeLightOffsets, beaconY } from './vehicles.js';
+import { brakeLightOffsets, beaconY, beaconOn } from './vehicles.js';
 import {
   CROSSING_ACTIVE,
   entrySides,
@@ -18,7 +18,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 // Osvětlovací stožáry: místo stožárů mimo koleje (nad horní a pod dolní koleí). Hlava stožáru má čtyři
 // žárovky vedle sebe v řadě (dx je jejich vodorovný posun od středu) a každá svítí vlastním paprskem:
 // krajní šikmě ven, střední téměř rovně. angle je směr ve stupních (90 = dolů, –90 = nahoru), délka
-// a šířka jsou v jednotkách schématu. Svítí jen v noci.
+// a šířka jsou v jednotkách schématu. Stožáry jsou vidět neustále, svítí jen v noci.
 const MAST_OFFSET_TOP = 46;
 const MAST_OFFSET_BOTTOM = 52;
 const MAST_LAMPS = [
@@ -29,10 +29,15 @@ const MAST_LAMPS = [
 ];
 const MAST_BEAM_HALF_WIDTH = 55;
 
-// Maják sypače: dva protilehlé kužely, které se otáčejí dokola (jedno otočení trvá BEACON_SPIN_MS ms).
+// Maják sypače: dva protilehlé kužely, které se otáčejí dokola (jedno otočení trvá BEACON_SPIN_MS ms)
+// a jsou vidět jen v té chvíli, kdy maják právě svítí (blikání určuje vehicles.js).
 const BEACON_SPIN_MS = 1400;
 const BEACON_BEAM_LENGTH = 52;
 const BEACON_BEAM_HALF_WIDTH = 13;
+
+// Za deště, sněhu a mlhy svítí auta i přes den, jako by byla tma tohoto stupně (0 až 1). Stanice nesvítí.
+const BAD_WEATHER = ['rain', 'snow', 'fog'];
+const WEATHER_VEHICLE_LIGHT = 0.6;
 
 const DEFS =
   '<defs>' +
@@ -93,17 +98,35 @@ function barrierLamp(x, y, lit) {
     '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#ff3b30"/>';
 }
 
-// Otáčivý maják sypače: tráži svítí oranžová záře a dva protilehlé kužely se otáčejí podle reálného času.
-function rotatingBeacon(x, y, dark) {
+// Blikající otáčivý maják sypače: kužely se otočí podle reálného času vždy, ale vykreslí se jen při
+// rozsvícení majáku, takže při každém zablesku směručí trochu jinam.
+function rotatingBeacon(x, y, level) {
+  if (!beaconOn()) {
+    return '';
+  }
+
   const spin = (Date.now() % BEACON_SPIN_MS) / BEACON_SPIN_MS * Math.PI * 2;
 
-  return glow(x, y, 14, 'glowAmber', dark * 0.7) +
-    cone(x, y, spin, BEACON_BEAM_LENGTH, BEACON_BEAM_HALF_WIDTH, dark * 0.9, false, 'coneAmber') +
-    cone(x, y, spin + Math.PI, BEACON_BEAM_LENGTH, BEACON_BEAM_HALF_WIDTH, dark * 0.9, false, 'coneAmber');
+  return glow(x, y, 14, 'glowAmber', level * 0.7) +
+    cone(x, y, spin, BEACON_BEAM_LENGTH, BEACON_BEAM_HALF_WIDTH, level * 0.9, false, 'coneAmber') +
+    cone(x, y, spin + Math.PI, BEACON_BEAM_LENGTH, BEACON_BEAM_HALF_WIDTH, level * 0.9, false, 'coneAmber');
 }
 
-// Vrstva denního světla: ztmavení celé plochy a světla osvětlovacích stožárů, návěstidel, přejezdů,
-// vlaků a aut.
+// Stožáry leží mimo koleje: nad horní koleí u západího a východního zhlaví, uprostřed pod dolní.
+function mastPositions(game) {
+  const rows = game.st.tracks.map((t) => t.row);
+  const top = rowY(Math.min(...rows)) - MAST_OFFSET_TOP;
+  const bottom = rowY(Math.max(...rows)) + MAST_OFFSET_BOTTOM;
+
+  return [
+    { x: GEO.xW0 - 30, y: top, dir: 1 },
+    { x: platformCenter(0), y: bottom, dir: -1 },
+    { x: GEO.xE0 + 50, y: top, dir: 1 }
+  ];
+}
+
+// Vrstva světla: stožáry (vidět i ve dne), ztmavení v noci a světla stožárů, návěstidel, přejezdů,
+// vlaků a aut. Auta svítí i za děště, sněhu a mlhy.
 export class DaylightLayer {
   constructor(svg, before) {
     this.group = document.createElementNS(SVG_NS, 'g');
@@ -115,6 +138,9 @@ export class DaylightLayer {
   render(game) {
     const dark = darkness(game.now);
     const parts = [DEFS];
+    const vehicleLevel = BAD_WEATHER.includes(game.weather) ? Math.max(dark, WEATHER_VEHICLE_LIGHT) : dark;
+
+    parts.push(this.mastBodies(game));
 
     if (dark > 0.02) {
       const color = dark > 0.5 ? '#05091f' : '#1a1030';
@@ -123,7 +149,13 @@ export class DaylightLayer {
       parts.push(this.mastLights(game, dark));
       parts.push(this.platformLights(game, dark));
       parts.push(this.trainLights(game, dark));
-      parts.push(this.vehicleLights(game, dark));
+    }
+
+    if (vehicleLevel > 0.02) {
+      parts.push(this.vehicleLights(game, vehicleLevel));
+    }
+
+    if (dark > 0.02) {
       parts.push(this.signalLights(game));
       parts.push(this.crossingLights(game));
     }
@@ -131,23 +163,28 @@ export class DaylightLayer {
     this.group.innerHTML = parts.join('');
   }
 
-  // Vysoké osvětlovací stožáry: tři stožáry mimo koleje (u západího a východního zhlaví nad stanicí, uprostřed
-  // pod ní). Každý má čtyři žárovky vedle sebe a každá žárovka svítí vlastním paprskem jiným směrem,
-  // takže společně osvětlí stáče. Dolní stožár svítí nahoru (zrcadlově).
-  mastLights(game, dark) {
-    const rows = game.st.tracks.map((t) => t.row);
-    const top = rowY(Math.min(...rows)) - MAST_OFFSET_TOP;
-    const bottom = rowY(Math.max(...rows)) + MAST_OFFSET_BOTTOM;
-    const masts = [
-      { x: GEO.xW0 - 30, y: top, dir: 1 },
-      { x: platformCenter(0), y: bottom, dir: -1 },
-      { x: GEO.xE0 + 50, y: top, dir: 1 }
-    ];
+  // Tělesa stožárů: tmavá hlava se čtyřmi žárovkami, které jsou ve dne zhasnuté. Vidět jsou neustále.
+  mastBodies(game) {
     const out = [];
 
-    masts.forEach((m) => {
-      out.push(glow(m.x, m.y, 36, 'glowAmber', dark));
+    mastPositions(game).forEach((m) => {
       out.push('<rect x="' + (m.x - 12) + '" y="' + (m.y - 3.5) + '" width="24" height="7" rx="2" fill="#2b2b2b" stroke="#777"/>');
+
+      MAST_LAMPS.forEach((l) => {
+        out.push('<circle cx="' + (m.x + l.dx) + '" cy="' + m.y + '" r="2.2" fill="#8a8a8a"/>');
+      });
+    });
+
+    return out.join('');
+  }
+
+  // Světla stožárů v noci: každá ze čtyř žárovek svítí vlastním paprskem jiným směrem, takže společně
+  // osvětlí stáče. Dolní stožár svítí nahoru (zrcadlově).
+  mastLights(game, dark) {
+    const out = [];
+
+    mastPositions(game).forEach((m) => {
+      out.push(glow(m.x, m.y, 36, 'glowAmber', dark));
 
       MAST_LAMPS.forEach((l) => {
         const angle = m.dir * l.angle * Math.PI / 180;
@@ -199,10 +236,11 @@ export class DaylightLayer {
     return out.join('');
   }
 
-  // Auta mají dvě světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel.
-  // S vypnutým motorem nesvítí čelová světla; brzdová světla jsou červené body vzadu. Sypač má navíc
-  // otáčivý oranžový maják, který svítí i když stojí.
-  vehicleLights(game, dark) {
+  // Auta mají dvě světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel. Parametr level
+  // je síla světla (v noci tma, za špatného počasí nejméně WEATHER_VEHICLE_LIGHT). S vypnutým motorem
+  // nesvítí čelová světla; brzdová světla jsou červené body vzadu. Sypač má navíc blikající otáčivý
+  // oranžový maják, který funguje i když stojí.
+  vehicleLights(game, level) {
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
       const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
@@ -210,14 +248,14 @@ export class DaylightLayer {
       const rear = v.y - dir * (v.len / 2);
       const angle = dir * Math.PI / 2;
       const brakes = brakeLightOffsets(v).map((dx) => brakeDot(x + dx * dir, rear)).join('');
-      const beacon = v.type === 'plow' ? rotatingBeacon(x, beaconY(v), dark) : '';
+      const beacon = v.type === 'plow' ? rotatingBeacon(x, beaconY(v), level) : '';
 
       if (v.engineOff) {
         return beacon;
       }
 
       if (v.type === 'motorcycle') {
-        return cone(x, front, angle, 30, 5, dark * 0.9, true) + brakes;
+        return cone(x, front, angle, 30, 5, level * 0.9, true) + brakes;
       }
 
       const large = v.type === 'truck' || v.type === 'bus' || v.type === 'plow';
@@ -225,8 +263,8 @@ export class DaylightLayer {
       const offset = v.width / 2 - 1.5;
       const halfWidth = v.width * 0.6;
 
-      return cone(x - offset, front, angle, length, halfWidth, dark * 0.75, true) +
-        cone(x + offset, front, angle, length, halfWidth, dark * 0.75, true) + brakes + beacon;
+      return cone(x - offset, front, angle, length, halfWidth, level * 0.75, true) +
+        cone(x + offset, front, angle, length, halfWidth, level * 0.75, true) + brakes + beacon;
     }).join('');
   }
 
