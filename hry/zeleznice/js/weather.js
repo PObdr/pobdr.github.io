@@ -28,6 +28,21 @@ const FOG_AREA = { x: -300, w: 1800, y: -150, h: 720 };
 const FOG_CLUSTERS = 26;
 const FOG_LAYERS = 3;
 
+// Při změně počasí se stará vrstva plynule ztratí (FADE_MS) a pak se postaví nová, která se zase objeví.
+const FADE_MS = 1500;
+
+// Náhodné počasí: počasí se mění po úsecích dlouhých MIN_SPAN až MAX_SPAN herních minut. Další počasí se
+// vybírá podle přechodů (váhy): z jasna nejčastěji déšť nebo sníh, po déšti často jasno atd. Stejné
+// počasí dvakrát po sobě nenastane.
+const MIN_SPAN = 20;
+const MAX_SPAN = 40;
+const TRANSITIONS = {
+  clear: [['rain', 0.35], ['fog', 0.3], ['snow', 0.35]],
+  rain: [['clear', 0.45], ['fog', 0.3], ['snow', 0.25]],
+  snow: [['clear', 0.4], ['fog', 0.35], ['rain', 0.25]],
+  fog: [['clear', 0.5], ['rain', 0.3], ['snow', 0.2]]
+};
+
 // Id vrstvy musí být jiné než id výběru počasí v menu (weather), jinak by prvek ve schématu
 // zastoupil výběr při další hře a počasí by se přestalo měnit.
 const LAYER_ID = 'weatherLayer';
@@ -43,6 +58,7 @@ const STYLE = '@keyframes wxRain { from { transform: translate(0, 0); } to { tra
   '#weatherLayer .wx-snow { animation: wxSnow linear infinite; }' +
   '#weatherLayer .wx-sway { animation: wxSway ease-in-out infinite alternate; }' +
   '#weatherLayer.paused .wx-rain, #weatherLayer.paused .wx-snow, #weatherLayer.paused .wx-sway { animation-play-state: paused; }' +
+  '#weatherLayer { transition: opacity ' + FADE_MS + 'ms; }' +
   '#scheme { transition: background-color 1.5s; }' +
   '#scheme.snowy { background-color: #dde6ea; }' +
   '#scheme.rainy { background-color: #223222; }';
@@ -61,6 +77,13 @@ export function weatherLabel(id) {
   return weather && weather.id !== 'clear' ? weather.label : '';
 }
 
+// Popisek včetně jasna (pro hlášení o změně počasí).
+export function weatherName(id) {
+  const weather = WEATHERS.find((w) => w.id === id);
+
+  return weather ? weather.label : '';
+}
+
 // Výběr počasí při startu: náhodné vybere jedno z konkrétních počasí.
 export function pickWeather(choice) {
   if (choice !== 'random') {
@@ -68,6 +91,28 @@ export function pickWeather(choice) {
   }
 
   return WEATHERS[Math.floor(Math.random() * WEATHERS.length)].id;
+}
+
+// Následující počasí po aktuálním (vždy jiné).
+export function nextWeather(current) {
+  const options = TRANSITIONS[current] || TRANSITIONS.clear;
+  const total = options.reduce((sum, item) => sum + item[1], 0);
+  let roll = Math.random() * total;
+
+  for (const item of options) {
+    roll -= item[1];
+
+    if (roll < 0) {
+      return item[0];
+    }
+  }
+
+  return options[0][0];
+}
+
+// Délka dalšího úsek počasí v herních sekundách.
+export function weatherSpan() {
+  return (MIN_SPAN + Math.random() * (MAX_SPAN - MIN_SPAN)) * 60;
 }
 
 // Pseudonáhodné číslo 0–1 z indexu a soli; stejné při každém sestavení vrstvy.
@@ -196,6 +241,7 @@ const BUILDERS = { rain: rain, snow: snow, fog: fog };
 // Vrstva počasí: déšť, sníh nebo mlha nad schématem, pod nočním ztmavením.
 // Značky se sestaví jen jednou při změně počasí a pohyb zajišťuje CSS animace, takže se vrstva nepřekresluje
 // každý snímek. Při pauze hry se animace zastaví. Za sněhu a déště mění barvu trávy (pozadí schématu).
+// Při změně počasí se stará vrstva plynule ztratí, pak se postaví nová a plynule se objeví.
 export class WeatherLayer {
   constructor(svg, before) {
     this.svg = svg;
@@ -204,6 +250,8 @@ export class WeatherLayer {
     this.group.setAttribute('pointer-events', 'none');
     svg.insertBefore(this.group, before);
     this.current = '';
+    this.target = '';
+    this.timer = null;
     this.lastNow = null;
     this.paused = null;
 
@@ -216,14 +264,38 @@ export class WeatherLayer {
     }
   }
 
-  render(game, id) {
-    if (id !== this.current) {
-      const build = BUILDERS[id];
+  // Počáteční počasí (nová hra) se objeví hned, pozdější změny plynule.
+  change(id) {
+    this.target = id;
+    this.svg.classList.toggle('snowy', id === 'snow');
+    this.svg.classList.toggle('rainy', id === 'rain');
 
-      this.group.innerHTML = build ? build() : '';
-      this.current = id;
-      this.svg.classList.toggle('snowy', id === 'snow');
-      this.svg.classList.toggle('rainy', id === 'rain');
+    if (this.timer) {
+      clearTimeout(this.timer);
+    }
+
+    if (!this.current) {
+      this.apply();
+
+      return;
+    }
+
+    this.group.style.opacity = '0';
+    this.timer = setTimeout(() => this.apply(), FADE_MS);
+  }
+
+  apply() {
+    const build = BUILDERS[this.target];
+
+    this.timer = null;
+    this.group.innerHTML = build ? build() : '';
+    this.current = this.target;
+    this.group.style.opacity = '1';
+  }
+
+  render(game, id) {
+    if (id !== this.target) {
+      this.change(id);
     }
 
     // Hra stojí, pokud se herní čas od minulého snímku nezměnil.
