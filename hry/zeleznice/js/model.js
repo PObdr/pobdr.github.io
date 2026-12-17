@@ -1,7 +1,8 @@
-import { GEO, SIG_S, KINDS } from './config.js';
+import { GEO, SIG_S } from './config.js';
 import { opposite, buildPath, approachPath, sideName } from './geometry.js';
 import { parseTime, fmtTime } from './time.js';
 import { createVehicle } from './vehicles.js';
+import { trainUnit } from './fleet.js';
 
 // Vzdálenost čela zastaveného vozidla od osy koleje (závora je cca 26 px od osy) a odstup mezi vozidly.
 const STOP_DISTANCE = 44;
@@ -115,12 +116,13 @@ export class Game {
   // jízdního řádu. Doba jízdy se počítá simulací, včetně omezení 40 km/h přes výhybky.
   // Pole to je cílová strana vlaku (výchozí protilehlá); určuje, zda bude vlak couvat.
   // Vlak druhé tratě (line) nemá kolej, jen průjezd přes křížení; jeho čas je čas průjezdu křížením.
+  // Délku, počet vozů, typ soupravy a nejvyšší rychlost dodává fleet.js (podle d.variant a d.cars).
   createTrain(d, rowByName) {
-    const kind = KINDS[d.kind];
+    const unit = trainUnit(d);
     const line = Boolean(d.line);
     const arrT = parseTime(d.time);
-    const vmax = Math.min(kind.kmh, GEO.lineKmh) * GEO.speedScale;
-    const len = 24 + kind.cars * kind.carLen;
+    const vmax = Math.min(unit.kmh, GEO.lineKmh) * GEO.speedScale;
+    const len = unit.len;
     const planRow = line ? null : rowByName[d.plan];
     const to = d.to || opposite(d.side);
     const throughRun = this.simulateRun(d.side, 'through', planRow, vmax, len);
@@ -135,6 +137,10 @@ export class Game {
     return {
       no: d.no,
       kind: d.kind,
+      variant: unit.variant,
+      cars: unit.cars,
+      head: unit.head,
+      carLen: unit.carLen,
       line: line,
       side: d.side,
       to: to,
@@ -409,7 +415,7 @@ export class Game {
     return true;
   }
 
-  // Cesta vlaku po druhé trati: jen přes křížení s hlavní kolejí. Zamkne křížení a trať na
+  // Cesta vlaku po druhé trati: jen přes křížení s hlavní koleí. Zamkne křížení a trať na
   // protilehlé straně, takže se po jedné trati nemůže potkat dvojice vlaků.
   setLineRoute(side) {
     const t = this.findEntering(side);
@@ -626,7 +632,7 @@ export class Game {
   /* ---------- Zablokované nádraží ---------- */
 
   // Dalo by se vlaku, který čeká před návěstidlem, postavit vjezd na některou kolej (nebo na druhé trati
-  // přes křížení)? Zkouší se jen zámky, nic se nestáví.
+  // přes křížení)? Zkouší se jen zámky, nic se nestává.
   canEnter(t) {
     if (t.line) {
       return !this.findBusy(t, ['X', 'Line' + t.to]);

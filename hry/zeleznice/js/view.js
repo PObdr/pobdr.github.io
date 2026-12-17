@@ -1,4 +1,4 @@
-import { GEO, KINDS } from './config.js';
+import { GEO } from './config.js';
 import {
   rowY,
   trackStart,
@@ -425,18 +425,17 @@ export class View {
     });
   }
 
-  // Každé vozidlo vlaku se vykreslí podle druhu vlaku a pozice (lokomotiva, vozy, vagony).
-  // Popisek ukazuje číslo vlaku, cílovou stranu a u vlaků před zastavením i požadovanou kolej.
+  // Každé vozidlo vlaku se vykreslí podle soupravy a pozice (čelo soupravy, vložené vozy, vagony).
+  // Délka čelního vozidla a ostatních vozů se liší podle typu soupravy (fleet.js). Popisek ukazuje
+  // číslo vlaku, cílovou stranu a u vlaků před zastavením i požadovanou kolej.
   drawTrains(game, out) {
     game.trains.forEach((t) => {
       if (t.state === 'waiting' || t.state === 'done') {
         return;
       }
 
-      const kind = KINDS[t.kind];
-
-      for (let i = 0; i <= kind.cars; i++) {
-        const offset = i === 0 ? 12 : 24 + (i - 1) * kind.carLen + kind.carLen / 2;
+      for (let i = 0; i <= t.cars; i++) {
+        const offset = i === 0 ? t.head / 2 : t.head + (i - 1) * t.carLen + t.carLen / 2;
         const p = posAt(t.path, t.s - offset);
         const deg = p.a * 180 / Math.PI;
 
