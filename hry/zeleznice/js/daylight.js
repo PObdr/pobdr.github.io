@@ -15,10 +15,12 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Osvětlovací střápy: místo střápů mimo koleje (nad horní a pod dolní kolejí), směry paprsků ve stupních
-// (90 = dolů, – 90 = nahoru), jejich délka a šířka. Svítí jen v noci.
+// Osvětlovací střápy: místo střápů mimo koleje (nad horní a pod dolní koleí), směry paprsků ve stupních
+// (90 = dolů, –90 = nahoru), jejich délka a šířka. Svítí jen v noci. Každý paprsek má vlastní žárovku
+// na hlavě střápu, která je ve směru paprsku kousek od středu (MAST_LAMP_OFFSET).
 const MAST_OFFSET_TOP = 46;
 const MAST_OFFSET_BOTTOM = 52;
+const MAST_LAMP_OFFSET = 6;
 const MAST_BEAMS = [
   { angle: 20, length: 230 },
   { angle: 55, length: 280 },
@@ -117,7 +119,8 @@ export class DaylightLayer {
   }
 
   // Vysoké osvětlovací střápy: tři střápy mimo koleje (u západího a východního zhlaví nad stanicí, uprostřed
-  // pod ní), každá s několika oranžovými světly a pěti kužely do různých směrů, které osvětlí stáče.
+  // pod ní). Každá má stejně žárovek jako paprsků (pět), každý paprsek vychází ze své žárovky a směřuje
+  // jinam, takže společně osvětlí stáče.
   mastLights(game, dark) {
     const rows = game.st.tracks.map((t) => t.row);
     const top = rowY(Math.min(...rows)) - MAST_OFFSET_TOP;
@@ -130,17 +133,16 @@ export class DaylightLayer {
     const out = [];
 
     masts.forEach((m) => {
-      MAST_BEAMS.forEach((beam) => {
-        const angle = m.dir * beam.angle * Math.PI / 180;
-
-        out.push(cone(m.x, m.y, angle, beam.length, MAST_BEAM_HALF_WIDTH, dark * 0.5, false, 'coneAmber'));
-      });
-
       out.push(glow(m.x, m.y, 36, 'glowAmber', dark));
       out.push('<circle cx="' + m.x + '" cy="' + m.y + '" r="5" fill="#2b2b2b" stroke="#777"/>');
 
-      [[-4, -3], [4, -3], [-4, 3], [4, 3]].forEach(([dx, dy]) => {
-        out.push('<circle cx="' + (m.x + dx) + '" cy="' + (m.y + dy) + '" r="2.2" fill="#ffb347"/>');
+      MAST_BEAMS.forEach((beam) => {
+        const angle = m.dir * beam.angle * Math.PI / 180;
+        const lx = m.x + Math.cos(angle) * MAST_LAMP_OFFSET;
+        const ly = m.y + Math.sin(angle) * MAST_LAMP_OFFSET;
+
+        out.push(cone(lx, ly, angle, beam.length, MAST_BEAM_HALF_WIDTH, dark * 0.5, false, 'coneAmber'));
+        out.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.2" fill="#ffb347"/>');
       });
     });
 
