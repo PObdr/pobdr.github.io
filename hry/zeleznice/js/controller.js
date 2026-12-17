@@ -45,6 +45,9 @@ const CONTROL_SELECTOR = '[data-sig],[data-row],[data-dep],[data-cross],[data-si
 const SPEED_SELECTOR = '[data-speed]';
 const PAUSE_NOTICE = 'Hra je pozastavena, ovládání je zablokované.';
 
+// Nápis tlačítka u proměnlivého počasí: neprozrazuje, jaké počasí právě je.
+const RANDOM_WEATHER_LABEL = 'Počasí';
+
 function byId(id) {
   return document.getElementById(id);
 }
@@ -655,20 +658,21 @@ export class Controller {
     return this.ui.weatherOn ? this.session.weather : 'clear';
   }
 
-  // Tlačítko počasí je vidět jen tehdy, když je vybrané jiné než jasné počasí; u proměnlivého
-  // počasí je vidět neustále, i když je zrovna jasno.
+  // Tlačítko počasí je vidět jen tehdy, když je vybrané jiné než jasné počasí. U proměnlivého počasí
+  // je vidět neustále a má jen nápis „Počasí“, aby neprozrazoval, jaké zrovna je.
   updateWeatherButton() {
     const button = byId('weatherBtn');
-    const name = weatherLabel(this.session.weather) || (this.session.weatherMode ? weatherName('clear') : '');
+    const random = this.session.weatherMode;
+    const name = random ? RANDOM_WEATHER_LABEL : weatherLabel(this.session.weather);
 
     button.classList.toggle('hidden', !name);
     button.classList.toggle('active', this.ui.weatherOn);
     button.textContent = name ? name + ': ' + (this.ui.weatherOn ? 'zap' : 'vyp') : '';
   }
 
-  // Záhlaví ukazuje denní dobu a při zapnutém počasí i počasí.
+  // Záhlaví ukazuje denní dobu a při zapnutém počasí i počasí (u proměnlivého počasí ne).
   updatePhase() {
-    const weather = weatherLabel(this.activeWeather());
+    const weather = this.session.weatherMode ? '' : weatherLabel(this.activeWeather());
     const label = phaseOf(this.game.now).label + (weather ? ' · ' + weather : '');
 
     if (label !== this.phaseKey) {
