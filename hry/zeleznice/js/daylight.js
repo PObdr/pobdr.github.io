@@ -1,5 +1,5 @@
 import { GEO } from './config.js';
-import { posAt, rowY, stopX, platformSpan, entrySignal } from './geometry.js';
+import { posAt, rowY, stopX, platformSpan, platformCenter, entrySignal } from './geometry.js';
 import { darkness } from './daytime.js';
 import { brakeLightOffsets } from './vehicles.js';
 import {
@@ -15,13 +15,30 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// Osvětlovací střápy: místo střápů mimo koleje (nad horní a pod dolní kolejí), směry paprsků ve stupních
+// (90 = dolů, – 90 = nahoru), jejich délka a šířka. Svítí jen v noci.
+const MAST_OFFSET_TOP = 46;
+const MAST_OFFSET_BOTTOM = 52;
+const MAST_BEAMS = [
+  { angle: 20, length: 230 },
+  { angle: 55, length: 280 },
+  { angle: 90, length: 310 },
+  { angle: 125, length: 280 },
+  { angle: 160, length: 230 }
+];
+const MAST_BEAM_HALF_WIDTH = 55;
+
 const DEFS =
   '<defs>' +
   '<radialGradient id="glowRed"><stop offset="0" stop-color="#ff3b30" stop-opacity="0.9"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>' +
   '<radialGradient id="glowGreen"><stop offset="0" stop-color="#2ecc71" stop-opacity="0.9"/><stop offset="1" stop-color="#2ecc71" stop-opacity="0"/></radialGradient>' +
   '<radialGradient id="glowWarm"><stop offset="0" stop-color="#ffd9a0" stop-opacity="0.8"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>' +
+  '<radialGradient id="glowAmber"><stop offset="0" stop-color="#ffa94d" stop-opacity="0.85"/><stop offset="1" stop-color="#ffa94d" stop-opacity="0"/></radialGradient>' +
   '<linearGradient id="coneWhite" x1="0" y1="0" x2="1" y2="0">' +
   '<stop offset="0" stop-color="#fff6c8" stop-opacity="0.85"/><stop offset="1" stop-color="#fff6c8" stop-opacity="0"/>' +
+  '</linearGradient>' +
+  '<linearGradient id="coneAmber" x1="0" y1="0" x2="1" y2="0">' +
+  '<stop offset="0" stop-color="#ffb347" stop-opacity="0.7"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/>' +
   '</linearGradient>' +
   '</defs>';
 
@@ -42,12 +59,13 @@ function brakeDot(x, y) {
     '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.5" fill="#ff3b30"/>';
 }
 
-// Světelný kužel z bodu (x, y) ve směru angle (radiány); středový bod lze vynechat.
-function cone(x, y, angle, length, halfWidth, opacity, withDot) {
+// Světelný kužel z bodu (x, y) ve směru angle (radiány); středový bod lze vynechat. Barva kuželu je
+// dána přechodem gradient (výchozí bílé světlo).
+function cone(x, y, angle, length, halfWidth, opacity, withDot, gradient) {
   const deg = angle * 180 / Math.PI;
   const shape = 'M0 0 L' + length + ' ' + (-halfWidth) + ' Q' + (length + 8) + ' 0 ' + length + ' ' + halfWidth + ' Z';
 
-  return '<path d="' + shape + '" fill="url(#coneWhite)" opacity="' + opacity.toFixed(2) + '" ' +
+  return '<path d="' + shape + '" fill="url(#' + (gradient || 'coneWhite') + ')" opacity="' + opacity.toFixed(2) + '" ' +
     'transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + deg.toFixed(1) + ')"/>' +
     (withDot ? dot(x, y) : '');
 }
@@ -59,7 +77,7 @@ function lamp(x, y, green) {
     '<circle cx="' + x + '" cy="' + y + '" r="6" fill="' + color + '" stroke="#000"/>';
 }
 
-// Světlo na ramenu závory; svití jen ve své fázi blikání.
+// Světlo na ramenu závory; svítí jen ve své fázi blikání.
 function barrierLamp(x, y, lit) {
   if (!lit) {
     return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#400"/>';
@@ -69,7 +87,8 @@ function barrierLamp(x, y, lit) {
     '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2" fill="#ff3b30"/>';
 }
 
-// Vrstva denního světla: ztmavení celé plochy a světla návěstidel, přejezdů, vlaků a aut.
+// Vrstva denního světla: ztmavení celé plochy a světla osvětlovacích střápů, návěstidel, přejezdů,
+// vlaků a aut.
 export class DaylightLayer {
   constructor(svg, before) {
     this.group = document.createElementNS(SVG_NS, 'g');
@@ -86,6 +105,7 @@ export class DaylightLayer {
       const color = dark > 0.5 ? '#05091f' : '#1a1030';
 
       parts.push(OVERLAY + color + '" opacity="' + (dark * 0.62).toFixed(3) + '"/>');
+      parts.push(this.mastLights(game, dark));
       parts.push(this.platformLights(game, dark));
       parts.push(this.trainLights(game, dark));
       parts.push(this.vehicleLights(game, dark));
@@ -94,6 +114,37 @@ export class DaylightLayer {
     }
 
     this.group.innerHTML = parts.join('');
+  }
+
+  // Vysoké osvětlovací střápy: tři střápy mimo koleje (u západího a východního zhlaví nad stanicí, uprostřed
+  // pod ní), každá s několika oranžovými světly a pěti kužely do různých směrů, které osvětlí stáče.
+  mastLights(game, dark) {
+    const rows = game.st.tracks.map((t) => t.row);
+    const top = rowY(Math.min(...rows)) - MAST_OFFSET_TOP;
+    const bottom = rowY(Math.max(...rows)) + MAST_OFFSET_BOTTOM;
+    const masts = [
+      { x: GEO.xW0 - 30, y: top, dir: 1 },
+      { x: platformCenter(0), y: bottom, dir: -1 },
+      { x: GEO.xE0 + 50, y: top, dir: 1 }
+    ];
+    const out = [];
+
+    masts.forEach((m) => {
+      MAST_BEAMS.forEach((beam) => {
+        const angle = m.dir * beam.angle * Math.PI / 180;
+
+        out.push(cone(m.x, m.y, angle, beam.length, MAST_BEAM_HALF_WIDTH, dark * 0.5, false, 'coneAmber'));
+      });
+
+      out.push(glow(m.x, m.y, 36, 'glowAmber', dark));
+      out.push('<circle cx="' + m.x + '" cy="' + m.y + '" r="5" fill="#2b2b2b" stroke="#777"/>');
+
+      [[-4, -3], [4, -3], [-4, 3], [4, 3]].forEach(([dx, dy]) => {
+        out.push('<circle cx="' + (m.x + dx) + '" cy="' + (m.y + dy) + '" r="2.2" fill="#ffb347"/>');
+      });
+    });
+
+    return out.join('');
   }
 
   platformLights(game, dark) {
@@ -135,8 +186,11 @@ export class DaylightLayer {
   }
 
   // Auta mají dvě světla, každé s vlastním kuželem; motorka jedno světlo a užší kužel.
-  // S vypnutým motorem nesvítí nic; brzdová světla jsou červené body vzadu.
+  // S vypnutým motorem nesvítí nic; brzdová světla jsou červené body vzadu. Sypač má navíc blikající
+  // oranžový maják.
   vehicleLights(game, dark) {
+    const blink = Math.floor(Date.now() / 320) % 2 === 0;
+
     return game.vehicles.map((v) => {
       const dir = v.lane === 'A' ? 1 : -1;
       const x = GEO.cross[v.cx] + (v.lane === 'A' ? -8 : 8);
@@ -144,6 +198,7 @@ export class DaylightLayer {
       const rear = v.y - dir * (v.len / 2);
       const angle = dir * Math.PI / 2;
       const brakes = brakeLightOffsets(v).map((dx) => brakeDot(x + dx * dir, rear)).join('');
+      const beacon = v.type === 'plow' && blink ? glow(x, v.y - dir * 3, 16, 'glowAmber', dark) : '';
 
       if (v.engineOff) {
         return '';
@@ -153,13 +208,13 @@ export class DaylightLayer {
         return cone(x, front, angle, 30, 5, dark * 0.9, true) + brakes;
       }
 
-      const large = v.type === 'truck' || v.type === 'bus';
+      const large = v.type === 'truck' || v.type === 'bus' || v.type === 'plow';
       const length = large ? 50 : 40;
       const offset = v.width / 2 - 1.5;
       const halfWidth = v.width * 0.6;
 
       return cone(x - offset, front, angle, length, halfWidth, dark * 0.75, true) +
-        cone(x + offset, front, angle, length, halfWidth, dark * 0.75, true) + brakes;
+        cone(x + offset, front, angle, length, halfWidth, dark * 0.75, true) + brakes + beacon;
     }).join('');
   }
 
