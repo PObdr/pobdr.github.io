@@ -1,12 +1,11 @@
-import { KINDS } from './config.js';
+import { VARIANTS } from './fleet.js';
 
 const GLASS = '#bfe8ff';
 const DARK = 'rgba(0, 0, 0, 0.35)';
 const LIGHT = 'rgba(255, 255, 255, 0.4)';
 const ROOF_BOX = '#cfd8dc';
+const STRIPE_RED = '#a0212b';
 
-const LOCO_TYPES = { Os: 'emu', Sp: 'diesel', R: 'electric', Ex: 'electric', Nex: 'diesel' };
-const LOCO_COLORS = { Os: '#2f7fd1', Sp: '#b5651d', R: '#8e1b12', Ex: '#5b2c83', Nex: '#2d2d2d' };
 const FREIGHT_TYPES = ['gondola', 'boxcar', 'tank', 'flat'];
 const BODY_COLORS = ['#8d6e63', '#607d8b', '#7b6a4f', '#546e7a', '#6d4c41'];
 const TANK_COLORS = ['#cfd8dc', '#3a3f45', '#c9a227'];
@@ -51,6 +50,17 @@ function coach(g) {
     vestibules(g);
 }
 
+// Pendolino: aerodynamický čelo ve směru +x (nose = 1) nebo vzadu ve směru –x (nose = –1).
+function pendoNose(g, direction) {
+  const x0 = g.x0;
+  const x1 = g.x0 + g.len;
+  const base = direction > 0 ? x0 : x1;
+  const tip = direction > 0 ? x1 + 1 : x0 - 1;
+  const shoulder = direction > 0 ? x1 - 9 : x0 + 9;
+
+  return '<path d="M' + base + ' -6 L' + shoulder + ' -6 Q' + tip + ' -5 ' + tip + ' 0 Q' + tip + ' 5 ' + shoulder + ' 6 L' + base + ' 6 Z" fill="' + g.color + '"/>';
+}
+
 // Každý typ vozidla je funkce, která vrátí SVG v místních souřadnicích (čelo je na straně +x).
 const DRAWERS = {
   emu: (g) => rect(g.x0, -6, g.len, 12, g.color, 4) +
@@ -67,6 +77,59 @@ const DRAWERS = {
     rect(g.x0 + 8, -1, g.len - 10, 2, '#fff') +
     rect(g.x0 + g.len - 10, -3, 6, 6, ROOF_BOX, 1) +
     rect(g.x0 + 2, -4, 5, 8, GLASS, 1),
+
+  // Motorová jednotka (Regionova): čelo s výfuky, vložený díl a řídicí vlož na konci.
+  dmuHead: (g) => rect(g.x0, -6, g.len, 12, g.color, 3) +
+    rect(g.x0 + 2, -1, g.len - 4, 2, '#fff') +
+    rect(g.x0 + 3, -3.4, 4, 3, DARK, 1) +
+    rect(g.x0 + 3, 0.4, 4, 3, DARK, 1) +
+    rect(g.x0 + g.len - 6, -4, 4, 8, GLASS, 1),
+
+  dmuMid: (g) => rect(g.x0, -6, g.len, 12, g.color, 2) +
+    rect(g.x0 + 2, -1, g.len - 4, 2, '#fff') +
+    rect(g.x0 + 3, -5.2, g.len - 6, 1.4, GLASS) +
+    rect(g.x0 + 3, 3.8, g.len - 6, 1.4, GLASS),
+
+  dmuTail: (g) => rect(g.x0, -6, g.len, 12, g.color, 3) +
+    rect(g.x0 + 2, -1, g.len - 4, 2, '#fff') +
+    rect(g.x0 + 3, -5.2, g.len - 10, 1.4, GLASS) +
+    rect(g.x0 + 3, 3.8, g.len - 10, 1.4, GLASS) +
+    rect(g.x0 + 2, -4, 4, 8, GLASS, 1),
+
+  // Šukafon (motorový vůz řady 810): krátký hranatý vůz s velkými okny; přívěsný vůz je bez kabiny.
+  rail810: (g) => rect(g.x0, -5.5, g.len, 11, g.color, 2) +
+    rect(g.x0 + 2, -4.8, g.len - 7, 2.4, GLASS) +
+    rect(g.x0 + 2, 2.4, g.len - 7, 2.4, GLASS) +
+    rect(g.x0 + 1, -0.6, g.len - 2, 1.2, '#8a2d2d') +
+    rect(g.x0 + g.len - 5, -4, 3, 8, GLASS, 1),
+
+  trailer810: (g) => rect(g.x0, -5.5, g.len, 11, g.color, 2) +
+    rect(g.x0 + 2, -4.8, g.len - 4, 2.4, GLASS) +
+    rect(g.x0 + 2, 2.4, g.len - 4, 2.4, GLASS) +
+    rect(g.x0 + 1, -0.6, g.len - 2, 1.2, '#8a2d2d') +
+    rect(g.x0 + 1, -4, 3, 8, GLASS, 1),
+
+  // Pendolino: bílý aerodynamický vlak s červeným proužkem; čela užší, střední díly rovné.
+  pendoHead: (g) => pendoNose(g, 1) +
+    rect(g.x0 + 2, -1.6, g.len - 12, 3.2, STRIPE_RED) +
+    rect(g.x0 + 3, -5.2, g.len - 14, 1.2, GLASS) +
+    rect(g.x0 + 3, 4, g.len - 14, 1.2, GLASS) +
+    pantograph(g.x0 + 8) +
+    rect(g.x0 + g.len - 9, -3.5, 4, 7, GLASS, 1),
+
+  pendoMid: (g) => rect(g.x0, -6, g.len, 12, g.color, 1) +
+    rect(g.x0 + 1, -1.6, g.len - 2, 3.2, STRIPE_RED) +
+    rect(g.x0 + 3, -5.2, g.len - 6, 1.2, GLASS) +
+    rect(g.x0 + 3, 4, g.len - 6, 1.2, GLASS) +
+    rect(g.x0 + 5, -3, 5, 6, ROOF_BOX, 1) +
+    rect(g.x0 + g.len - 10, -3, 5, 6, ROOF_BOX, 1),
+
+  pendoTail: (g) => pendoNose(g, -1) +
+    rect(g.x0 + 10, -1.6, g.len - 12, 3.2, STRIPE_RED) +
+    rect(g.x0 + 11, -5.2, g.len - 14, 1.2, GLASS) +
+    rect(g.x0 + 11, 4, g.len - 14, 1.2, GLASS) +
+    pantograph(g.x0 + g.len - 8) +
+    rect(g.x0 + 5, -3.5, 4, 7, GLASS, 1),
 
   diesel: (g) => rect(g.x0, -6, g.len, 12, g.color, 3) +
     rect(g.x0 + 3, -4.5, g.len * 0.55, 9, DARK, 2) +
@@ -124,40 +187,43 @@ const DRAWERS = {
   }
 };
 
-// Typ vozidla na dané pozici ve vlaku (0 = lokomotiva nebo čelo jednotky).
-export function carType(kind, index, count, no) {
+// Typ vozidla na dané pozici ve vlaku (0 = čelo soupravy; count = počet vložených vozů; poslední
+// vozidlo má vlastní typ, pokud ho souprava má).
+export function carType(variantKey, index, count, no) {
+  const v = VARIANTS[variantKey];
+
   if (index === 0) {
-    return LOCO_TYPES[kind];
+    return v.loco;
   }
 
-  if (kind === 'Os') {
-    return index === count ? 'emuTail' : 'emuMid';
+  if (v.tail && index === count) {
+    return v.tail;
   }
 
-  if (kind === 'Nex') {
+  if (v.freight) {
     return pick(FREIGHT_TYPES, hash(no + ':' + index));
   }
 
-  if ((kind === 'R' || kind === 'Ex') && index === 3) {
+  if (v.dining && v.dining.includes(index) && index < count) {
     return 'dining';
   }
 
-  if (kind === 'Sp' && index === 2) {
+  if (v.double === index) {
     return 'coachDouble';
   }
 
-  return 'coach';
+  return v.car;
 }
 
 // SVG jednoho vozidla vlaku v místních souřadnicích; umístění a otočení udělá pohled.
 export function carMarkup(train, index) {
-  const kind = KINDS[train.kind];
-  const type = carType(train.kind, index, kind.cars, train.no);
-  const w = index === 0 ? 24 : kind.carLen;
+  const v = VARIANTS[train.variant];
+  const type = carType(train.variant, index, train.cars, train.no);
+  const w = index === 0 ? v.head : v.carLen;
   const geometry = {
     x0: -w / 2,
     len: w - 2,
-    color: index === 0 ? LOCO_COLORS[train.kind] : kind.color,
+    color: index === 0 ? v.locoColor : v.color,
     seed: hash(train.no + ':' + index)
   };
 

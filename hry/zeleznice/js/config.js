@@ -8,7 +8,7 @@ export const GEO = {
   edge: { W: -300, E: 1500 },
   northEdge: { x: 130, y: -260 },
   northRow: -1,
-  // Křížení druhé tratě (sever–jih) s hlavní kolejí na východním zhlaví; okraje druhé tratě nad a pod schématem.
+  // Křížení druhé tratě (sever–jih) s hlavní koleí na východním zhlaví; okraje druhé tratě nad a pod schématem.
   diamond: { x: 1085 },
   lineEdge: { U: -300, D: 720 },
   platformLen: 230,
@@ -26,11 +26,13 @@ export const GEO = {
 
 export const SIG_S = 360;
 
-// kmh = nejvyšší rychlost druhu vlaku; skutečná je omezena traťovou rychlostí GEO.lineKmh.
+// kmh = nejvyšší rychlost druhu vlaku; skutečná je omezena tratěvou rychlostí GEO.lineKmh.
+// Vzhled, délku a konkrétní typ soupravy určuje fleet.js; zde jsou jen výchozí hodnoty druhu.
 export const KINDS = {
   Os: { color: '#2f7fd1', cars: 3, carLen: 26, kmh: 80 },
   Sp: { color: '#d18a2f', cars: 4, carLen: 26, kmh: 100 },
   R: { color: '#c0392b', cars: 5, carLen: 26, kmh: 120 },
   Ex: { color: '#8e44ad', cars: 5, carLen: 26, kmh: 120 },
+  SC: { color: '#e9edf2', cars: 6, carLen: 26, kmh: 200 },
   Nex: { color: '#6d4c41', cars: 6, carLen: 22, kmh: 60 }
 };
