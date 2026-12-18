@@ -23,6 +23,7 @@ import { StationClock } from './clock.js';
 import { DAYPARTS, phaseOf } from './daytime.js';
 import { Achievements, achievementIcon } from './achievements.js';
 import { Tutorial, TUTORIAL_STATION } from './tutorial.js';
+import { TutorialBubble } from './tutorial-bubble.js';
 import { calmRoad } from './traffic.js';
 import { parseTime } from './time.js';
 import { SoundEngine, SOUND_GROUPS } from './audio.js';
@@ -69,6 +70,7 @@ export class Controller {
     this.weatherLayer = null;
     this.clock = null;
     this.tutorial = null;
+    this.bubble = null;
     this.game = null;
     this.session = null;
     this.crossed = new Set();
@@ -372,18 +374,21 @@ export class Controller {
     }
   }
 
+  // Pokyny tutoriálu ukazuje bublina u místa, kam se má kliknout (tutorial-bubble.js).
   updateTutorial() {
-    const banner = byId('tutorial');
-
     if (!this.tutorial || this.session.ended) {
-      banner.classList.add('hidden');
+      if (this.bubble) {
+        this.bubble.hide();
+      }
+
       return;
     }
 
-    const hint = this.tutorial.hint(this.game, this.ui);
+    if (!this.bubble) {
+      this.bubble = new TutorialBubble(byId('tutorial'));
+    }
 
-    banner.classList.remove('hidden');
-    banner.textContent = 'Krok ' + hint.step + '/' + hint.total + ': ' + hint.text;
+    this.bubble.show(this.tutorial.hint(this.game, this.ui));
   }
 
   /* ---------- Akce uživatele ---------- */
