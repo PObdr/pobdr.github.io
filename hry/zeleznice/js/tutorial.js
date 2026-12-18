@@ -48,22 +48,32 @@ const DEPARTURE_STEP = {
 };
 
 // Nákladní vlak z prava: nejdřív vjezdové návěstidlo a hlavní kolej, až se vlak objeví a blíží se,
-// zavře se přejezd; potom už vlak jen projede.
+// zavře se přejezd; potom už vlak jen projede. Jakmile hráč přejezd jednou zavřel (memo.freightClosed),
+// bublina ho už nezavírá znovu, ani když ho po průjezdu vlaku otevře dřív, než vlak zcela opustí stanici.
 function freightPhase(s) {
   if (!s.nex.route && !RUNNING_STATES.includes(s.nex.state)) {
     return s.ui.selectedSide === 'E' ? 'track' : 'entry';
   }
 
+  if (s.game.crossings.E.state === 'closed') {
+    s.memo.freightClosed = true;
+  }
+
   const moving = s.nex.state !== 'waiting';
 
-  return moving && s.game.crossings.E.state !== 'closed' ? 'crossing' : 'wait';
+  if (s.memo.freightClosed) {
+    return crossingOpen(s) ? 'reopened' : 'wait';
+  }
+
+  return moving ? 'crossing' : 'wait';
 }
 
 const FREIGHT_STEP = {
   entry: { text: 'Zprava přijede nákladní Nex 9002, který stanicí jen projíždí. Klikni na pravé vjezdové návěstidlo.', target: TARGET.entryE },
   track: { text: 'Vyber hlavní kolej 1: projíždějící vlak má jet po hlavní koleji.', target: TARGET.track1 },
   crossing: { text: 'Nákladní vlak se blíží k přejezdu. Zavři ho, než k němu dojede.', target: TARGET.crossing },
-  wait: { text: 'Cesta je postavená. Počkej, až nákladní vlak projede.', target: null }
+  wait: { text: 'Cesta je postavená. Počkej, až nákladní vlak projede.', target: null },
+  reopened: { text: 'Přejezd je zase otevřený. Počkej, až nákladní vlak zcela projede stanicí.', target: null }
 };
 
 // Kroky tutoriálu: každý má text, cíl bubliny (null = bublina bez šipky) a podmínku, kdy je splněn
@@ -116,15 +126,17 @@ function resolve(value, state) {
   return typeof value === 'function' ? value(state) : value;
 }
 
-// Průvodce tutoriálem: podle stavu hry vybere aktuální krok a vrátí jeho text a cíl bubliny.
+// Průvodce tutoriálem: podle stavu hry vybere aktuální krok a vrátí jeho text a cíl bubliny. Paměť
+// (memo) si pamatuje, co hráč už udělal, aby se kroky po změně stavu nevracely.
 export class Tutorial {
   constructor() {
     this.index = 0;
+    this.memo = {};
   }
 
   hint(game, ui) {
     const find = (no) => game.trains.find((t) => t.no === no);
-    const state = { game: game, ui: ui, os: find('Os 9001'), nex: find('Nex 9002') };
+    const state = { game: game, ui: ui, memo: this.memo, os: find('Os 9001'), nex: find('Nex 9002') };
 
     while (this.index < STEPS.length - 1 && STEPS[this.index].done(state)) {
       this.index += 1;
