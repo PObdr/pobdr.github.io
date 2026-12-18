@@ -2,6 +2,20 @@ const STORAGE_KEY = 'zeleznice.v1';
 
 const STATION_PERCENT = 0.6;
 const RUSH_PARTS = ['rush-am', 'rush-pm'];
+const ALL_KINDS = ['Os', 'Sp', 'R', 'Ex', 'SC', 'Nex'];
+const ALL_WEATHER = ['clear', 'rain', 'snow', 'fog'];
+
+// Kontext hodnocení (viz controller.js): stationId, daypart, mode, completed, score, percent, handled,
+// crossed, hasCrossings, penalty, maxDelay, roadWait, elapsed, a statistiky smeny: kinds (počet
+// odbavených vlaků podle druhu), variants (podle soupravy), maxFreightCars (nejdelší nákladní vlak),
+// lineHandled (vlaky druhé tratě) a weathers (počasí, které během hry byla vidět).
+function stationMastered(id) {
+  return (c) => c.completed && c.stationId === id && c.percent >= STATION_PERCENT;
+}
+
+function count(map, key) {
+  return (map && map[key]) || 0;
+}
 
 export const ACHIEVEMENTS = [
   {
@@ -20,25 +34,49 @@ export const ACHIEVEMENTS = [
     id: 'lipova',
     name: 'Lipová zvládnuta',
     desc: 'Dokonči směnu v Lipové s alespoň 60 % bodů.',
-    test: (c) => c.completed && c.stationId === 'lipova' && c.percent >= STATION_PERCENT
+    test: stationMastered('lipova')
   },
   {
     id: 'stredov',
     name: 'Středov zvládnut',
     desc: 'Dokonči směnu ve Středově s alespoň 60 % bodů.',
-    test: (c) => c.completed && c.stationId === 'stredov' && c.percent >= STATION_PERCENT
+    test: stationMastered('stredov')
   },
   {
     id: 'uzlov',
     name: 'Uzlov zvládnut',
     desc: 'Dokonči směnu v Uzlově s alespoň 60 % bodů.',
-    test: (c) => c.completed && c.stationId === 'uzlov' && c.percent >= STATION_PERCENT
+    test: stationMastered('uzlov')
+  },
+  {
+    id: 'brodec',
+    name: 'Brodec zvládnut',
+    desc: 'Dokonči směnu v Brodci s alespoň 60 % bodů.',
+    test: stationMastered('brodec')
+  },
+  {
+    id: 'kutna-hora',
+    name: 'Kutná Hora zvládnuta',
+    desc: 'Dokonči směnu v Kutné Hoře hl. n. s alespoň 60 % bodů.',
+    test: stationMastered('kutna-hora')
+  },
+  {
+    id: 'krizov',
+    name: 'Křížov zvládnut',
+    desc: 'Dokonči směnu v Křížově s alespoň 60 % bodů.',
+    test: stationMastered('krizov')
   },
   {
     id: 'network',
     name: 'Dispečer sítě',
     desc: 'Zvládni Lipovou, Středov i Uzlov.',
     test: (c, has) => has('lipova') && has('stredov') && has('uzlov')
+  },
+  {
+    id: 'master',
+    name: 'Mistr dispečer',
+    desc: 'Zvládni všech šest stanic.',
+    test: (c, has) => ['lipova', 'stredov', 'uzlov', 'brodec', 'kutna-hora', 'krizov'].every(has)
   },
   {
     id: 'clean',
@@ -59,10 +97,22 @@ export const ACHIEVEMENTS = [
     test: (c) => c.completed && c.hasCrossings && c.roadWait <= 120
   },
   {
+    id: 'roadsFriendly',
+    name: 'Auta děkují',
+    desc: 'Dokonči směnu na stanici s přejezdem se zbytečným čekáním aut do půl minuty (alespoň 5 vlaků).',
+    test: (c) => c.completed && c.hasCrossings && c.roadWait <= 30 && c.handled >= 5
+  },
+  {
     id: 'night',
     name: 'Noční směnář',
     desc: 'Dokonči noční směnu s alespoň 50 % bodů.',
     test: (c) => c.completed && c.daypart === 'night' && c.percent >= 0.5
+  },
+  {
+    id: 'nightPerfect',
+    name: 'Bdělý noční hlídka',
+    desc: 'Dokonči noční směnu s alespoň 90 % bodů.',
+    test: (c) => c.completed && c.daypart === 'night' && c.percent >= 0.9
   },
   {
     id: 'rush',
@@ -77,16 +127,94 @@ export const ACHIEVEMENTS = [
     test: (c) => c.completed && c.percent >= 0.95
   },
   {
+    id: 'rainShift',
+    name: 'Pod deštníkem',
+    desc: 'Dokonči směnu, během které pršelo, s alespoň 50 % bodů.',
+    test: (c) => c.completed && c.weathers.includes('rain') && c.percent >= 0.5
+  },
+  {
+    id: 'snowShift',
+    name: 'Sněžná kalamita',
+    desc: 'Dokonči směnu, během které sněžilo, s alespoň 50 % bodů.',
+    test: (c) => c.completed && c.weathers.includes('snow') && c.percent >= 0.5
+  },
+  {
+    id: 'fogShift',
+    name: 'Ve vatě',
+    desc: 'Dokonči směnu, během které byla mlha, s alespoň 50 % bodů.',
+    test: (c) => c.completed && c.weathers.includes('fog') && c.percent >= 0.5
+  },
+  {
+    id: 'allWeather',
+    name: 'Veškeré počasí',
+    desc: 'Zažij v jedné hře jasno, déšť, sníh i mlhu (zvol náhodné počasí).',
+    test: (c) => ALL_WEATHER.every((w) => c.weathers.includes(w))
+  },
+  {
+    id: 'pendolino',
+    name: 'Pendolino na trati',
+    desc: 'Odbav Pendolino SC.',
+    test: (c) => count(c.kinds, 'SC') >= 1
+  },
+  {
+    id: 'sukafon',
+    name: 'Šukafon',
+    desc: 'Odbav šukafon, krátký motorový vůz řady 810.',
+    test: (c) => count(c.variants, 'sukafon') >= 1
+  },
+  {
+    id: 'longFreight',
+    name: 'Nekonečný nákladnák',
+    desc: 'Odbav nákladní vlak se 14 vagony.',
+    test: (c) => c.maxFreightCars >= 14
+  },
+  {
+    id: 'freight10',
+    name: 'Nákladní doprava',
+    desc: 'Odbav 10 nákladních vlaků.',
+    test: (c) => count(c.kinds, 'Nex') >= 10
+  },
+  {
+    id: 'collector',
+    name: 'Sběratel vlaků',
+    desc: 'Odbav během jedné hry vlak každého druhu: Os, Sp, R, Ex, SC i Nex.',
+    test: (c) => ALL_KINDS.every((k) => count(c.kinds, k) >= 1)
+  },
+  {
+    id: 'line5',
+    name: 'Dvě tratě',
+    desc: 'Odbav 5 vlaků druhé tratě přes křížení (Křížov).',
+    test: (c) => c.lineHandled >= 5
+  },
+  {
     id: 'fifty',
     name: 'Půlstovka',
     desc: 'Odbav 50 vlaků v nekonečném provozu.',
     test: (c) => c.mode === 'endless' && c.handled >= 50
   },
   {
+    id: 'hundred',
+    name: 'Stovka',
+    desc: 'Odbav 100 vlaků v nekonečném provozu.',
+    test: (c) => c.mode === 'endless' && c.handled >= 100
+  },
+  {
+    id: 'cleanMarathon',
+    name: 'Čistý maraton',
+    desc: 'Odbav 20 vlaků v nekonečném provozu bez jediné pokuty podle D1.',
+    test: (c) => c.mode === 'endless' && c.handled >= 20 && c.penalty === 0
+  },
+  {
     id: 'marathon',
     name: 'Maraton',
     desc: 'Vydrž 2 hodiny herního času v nekonečném provozu.',
     test: (c) => c.mode === 'endless' && c.elapsed >= 7200
+  },
+  {
+    id: 'marathon4',
+    name: 'Dlouhá směna',
+    desc: 'Vydrž 4 hodiny herního času v nekonečném provozu.',
+    test: (c) => c.mode === 'endless' && c.elapsed >= 14400
   }
 ];
 
