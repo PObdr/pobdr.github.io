@@ -25,11 +25,11 @@ Pauza (tlačítko ⏸ nebo klávesa Esc) zobrazí okno s aktuálními statistika
 
 | Stanice | Popis |
 | --- | --- |
-| Lipová | lehká, 3 koleje, přejezd na východním zhlaví |
+| Lipová | lehčí, 3 koleje, přejezd na východním zhlaví |
 | Středov | střední, 4 koleje, křižování osobních vlaků, 2 přejezdy |
-| Uzlov | těžká, 5 kolejí, dvě křižování, 2 přejezdy |
+| Uzlov | těžší, 5 kolejí, dvě křižování, 2 přejezdy |
 | Brodec | křižovací výhybna, 4 koleje bez přejezdu, hustý provoz |
-| Kutná Hora hl. n. | inspirováno skutečnou stanicí: 4 koleje bez přejezdu, couvání úvratí a vjezd ze severu jen přes kolej 4 |
+| Kutná Hora hl. n. | inspirováno skutečnou stanicí: 4 koleje bez přejezdu, couvání úvraťí na město a sever a vjezd ze severu jen přes kolej 4 |
 
 Strany jsou označeny Z (západ, vlevo), V (východ, vpravo) a S (sever). Stejně se jmenují i přejezdy
 (Přejezd Z a Přejezd V). Sloupec Směr v jízdním řádu ukazuje, odkud vlak přijede a kam pojede (např. Z-S).
@@ -66,7 +66,7 @@ couvá: po zastavení se otočí a vyjede zpět.
 | `js/tutorial.js` | Tutoriálová stanice a kroky průvodce |
 | `js/countdown.js` | Vrstva s odpočtem do odjezdu a rychlostí vlaků |
 | `js/clock.js` | Nádražní hodiny |
-| `js/controller.js` | Řadč: menu, vstupy uživatele, pauza, zvuky a herní smyčka |
+| `js/controller.js` | Řadič: menu, vstupy uživatele, pauza, zvuky a herní smyčka |
 | `js/main.js` | Vstupní bod |
 
 ## Druhy vlaků
@@ -81,7 +81,7 @@ couvá: po zastavení se otočí a vyjede zpět.
 ## Pravidla z předpisu D1
 
 - Vjezd na obsazenou kolej není dovolen (čl. 353).
-- Projíždějící vlak má jet po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).
+- Projíždějící vlak má jít po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).
 - Hlášení „vlak vjel celý“ a „vlak odjel celý“ (čl. 307 a 308).
 - Rychlost: při vjezdu, průjezdu i odjezdu přes výhybky mimo hlavní kolej nejvýše 40 km/h od vjezdového
   návěstidla (čl. 125, 126, 128). Na hlavní koleji přímým směrem platí traťová rychlost.
@@ -124,13 +124,13 @@ couvá: po zastavení se otočí a vyjede zpět.
 
 Všechny zvuky se generují v prohlížeči, nejsou k nim žádné soubory:
 
-- přejezdový zvonek (elektronický, souvislé údery střídající dvě výšky) tichě zvoní jen od začátku výstrahy
+- přejezdový zvonek (elektronický, souvislé údery střídající dvě výšky) tiše zvoní jen od začátku výstrahy
   do sklopení závor;
-- houkačka: dvoutónová lokomotivní houkačka (návěst Pozor, jeden dlouhý zvuk), když vlak stojí před
+- houkačka: dvoutoná lokomotivní houkačka (návěst Pozor, jeden dlouhý zvuk), když vlak stojí před
   nezavřeným přejezdem;
 - píšťalka: jeden krátký a jeden dlouhý zvuk trylkové píšťaly ve chvíli, kdy je zastavující vlak připraven
   k odjezdu (podle jízdního řádu, nejméně 30 s po zastavení), i když cesta ještě není postavena;
-- tikání pragotronu, bučák při pokutě a tón při úspěchu;
+- tíkání pragotronu, bučák při pokutě a tón při úspěchu;
 - šum počasí a hukot jedoucích vlaků.
 
 ## Nová stanice
