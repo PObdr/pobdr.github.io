@@ -1,5 +1,6 @@
 import { icon, difficultyIcon, stationMap } from './icons.js';
 import { opposite } from './geometry.js';
+import { DEFAULT_DAYPART } from './daytime.js';
 
 const BASE_STEPS = ['Obtížnost', 'Stanice', 'Režim', 'Čas a počasí'];
 
@@ -23,7 +24,6 @@ const MODES = [
 ];
 
 const DAYPART_ICONS = {
-  default: 'list',
   night: 'moon',
   'rush-am': 'sunrise',
   midday: 'sun',
@@ -58,8 +58,8 @@ function reverses(train) {
 }
 
 // Složitost stanice z jejích dat: počet kolejí a přejezdů, severní větev, druhá trať, couvání
-// a hustota ručního jízdního řádu. Nová stanice se tak zařadí sama; pole station.difficulty
-// (easy, medium, hard, expert) hodnotu přepíše.
+// a hustota ručního jízdního řádu. Použije se jen u stanice bez pole difficulty (easy, medium, hard,
+// expert), které hodnotu přepíše.
 export function complexity(station) {
   return station.tracks.length * 2 +
     station.crossings.length * 1.5 +
@@ -97,19 +97,20 @@ function splitLabel(label) {
 
 // Průvodce začátkem hry: obtížnost, stanice, režim a nakonec denní doba s počasím. Výběr se dělá
 // kliknutím na dlaždici; obtížnost, stanice i režim po kliknutí rovnou posunou dál, poslední krok
-// (dvě skupiny) ne. Má-li obtížnost jedinou stanici, vybere se sama a krok se přeskočí. Na prvním
-// kroku jsou ikonová tlačítka, která místo průvodce otevřou panel (zvuky, úspěchy, nápověda).
+// (dvě skupiny) ne. Denní doby jsou řazené podle začátku a předvybraná je DEFAULT_DAYPART. Má-li
+// obtížnost jedinou stanici, vybere se sama a krok se přeskočí. Na prvním kroku jsou ikonová
+// tlačítka, která místo průvodce otevřou panel (zvuky, úspěchy, nápověda).
 export class Menu {
   constructor(config) {
     this.stations = config.stations;
-    this.dayparts = config.dayparts;
+    this.dayparts = config.dayparts.slice().sort((a, b) => a.start.localeCompare(b.start));
     this.weathers = config.weathers;
     this.onStart = config.onStart;
     this.state = this.initial();
   }
 
   initial() {
-    return { step: 0, panel: null, difficulty: null, station: 'random', mode: 'shift', daypart: 'default', weather: 'clear' };
+    return { step: 0, panel: null, difficulty: null, station: 'random', mode: 'shift', daypart: DEFAULT_DAYPART, weather: 'clear' };
   }
 
   mount() {

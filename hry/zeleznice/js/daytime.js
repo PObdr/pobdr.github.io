@@ -1,13 +1,15 @@
-// Denní doby v nabídce. Výchozí směna používá ručně napsaný jízdní řád stanice.
+// Denní doby v nabídce, řazené podle začátku. Jízdní řád se vždy generuje (schedule.js).
 // Ranní špička začíná za svitání a večer za soumraku, aby se světlo měnilo během směny.
 export const DAYPARTS = [
-  { id: 'default', label: 'Ranní směna (výchozí)', start: null },
   { id: 'night', label: 'Noc', start: '01:50' },
   { id: 'rush-am', label: 'Ranní špička (svitání)', start: '06:00' },
   { id: 'midday', label: 'Dopoledne', start: '10:00' },
   { id: 'rush-pm', label: 'Odpolední špička', start: '15:40' },
   { id: 'evening', label: 'Večer (soumrak)', start: '18:20' }
 ];
+
+// Denní doba vybraná v menu na začátku.
+export const DEFAULT_DAYPART = 'rush-am';
 
 // Východ a západ slunce (hodiny) a délka soumraku.
 const SUNRISE = 6.5;
