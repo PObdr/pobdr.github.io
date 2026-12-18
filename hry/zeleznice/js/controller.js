@@ -21,7 +21,7 @@ import {
 } from './weather.js';
 import { StationClock } from './clock.js';
 import { DAYPARTS, phaseOf } from './daytime.js';
-import { Achievements } from './achievements.js';
+import { Achievements, achievementIcon } from './achievements.js';
 import { Tutorial, TUTORIAL_STATION } from './tutorial.js';
 import { calmRoad } from './traffic.js';
 import { parseTime } from './time.js';
@@ -338,7 +338,7 @@ export class Controller {
 
     if (fresh.length) {
       extra += '<h3>Nové úspěchy</h3><ul class="achList">' + fresh.map((a) => {
-        return '<li>' + a.icon + ' ' + a.name + '<small>' + a.desc + '</small></li>';
+        return '<li>' + achievementIcon(a, 22, true) + ' ' + a.name + '<small>' + a.desc + '</small></li>';
       }).join('') + '</ul>';
     }
 
