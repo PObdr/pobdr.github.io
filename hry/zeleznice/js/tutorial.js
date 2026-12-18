@@ -24,37 +24,46 @@ function crossingOpen(s) {
 }
 
 // Cíle bubliny: oblasti pro klikání ve schématu (průhledné obdélníky v #hits), takže bublina funguje
-// stejně na počítači i na mobilu, kde jsou tlačítka v panelu skrytá. Pole last vybere poslední z více
-// shodných oblastí (odjezdové návěstidlo na východním konci koleje).
+// stejně na počítači i na mobilu, kde jsou tlačítka v panelu skrytá. Každá kolej má dvě oblasti
+// odjezdového návěstidla; první z nich je u východního konce koleje, kde odjíždí vlak ze západu.
 const TARGET = {
   entryW: { selector: '[data-sig="W"]' },
   entryE: { selector: '[data-sig="E"]' },
   track1: { selector: '[data-row="0"]' },
   track2: { selector: '[data-row="1"]' },
-  departE: { selector: '[data-dep="1"]', last: true },
+  departE: { selector: '[data-dep="1"]' },
   crossing: { selector: '[data-cross="E"]' },
   end: { selector: '#endBtn' }
 };
 
-// Poslední krok: nákladní vlak z prava. Nejdřív se zavře přejezd, pak se vybere vjezdové návěstidlo
-// a nakonec hlavní kolej; potom už vlak jen projede.
+// Přejezd se zavírá až ve chvíli, kdy se vlak rozjede nebo se blíží: před tím bublina jen radí počkat.
+// Osobní vlak se rozjede, až nastane čas odjezdu (stav departing).
+function departurePhase(s) {
+  return s.os.state === 'stopped' ? 'wait' : 'crossing';
+}
+
+const DEPARTURE_STEP = {
+  wait: { text: 'Cesta je postavená. Vlak se rozjede, až nastane čas odjezdu – počkej na to.', target: null },
+  crossing: { text: 'Vlak se rozjíždí k přejezdu. Zavři ho kliknutím na silnici, než k němu dojede.', target: TARGET.crossing }
+};
+
+// Nákladní vlak z prava: nejdřív vjezdové návěstidlo a hlavní kolej, až se vlak objeví a blíží se,
+// zavře se přejezd; potom už vlak jen projede.
 function freightPhase(s) {
-  if (s.nex.route || RUNNING_STATES.includes(s.nex.state)) {
-    return 'wait';
+  if (!s.nex.route && !RUNNING_STATES.includes(s.nex.state)) {
+    return s.ui.selectedSide === 'E' ? 'track' : 'entry';
   }
 
-  if (s.game.crossings.E.state !== 'closed') {
-    return 'crossing';
-  }
+  const moving = s.nex.state !== 'waiting';
 
-  return s.ui.selectedSide === 'E' ? 'track' : 'entry';
+  return moving && s.game.crossings.E.state !== 'closed' ? 'crossing' : 'wait';
 }
 
 const FREIGHT_STEP = {
-  wait: { text: 'Cesta je postavená. Počkej, až nákladní vlak projede.', target: null },
-  crossing: { text: 'Zprava přijede nákladní Nex 9002, který stanicí jen projíždí. Nejdřív zavři přejezd.', target: TARGET.crossing },
-  entry: { text: 'Teď klikni na pravé vjezdové návěstidlo.', target: TARGET.entryE },
-  track: { text: 'Vyber hlavní kolej 1: projíždějící vlak má jet po hlavní koleji.', target: TARGET.track1 }
+  entry: { text: 'Zprava přijede nákladní Nex 9002, který stanicí jen projíždí. Klikni na pravé vjezdové návěstidlo.', target: TARGET.entryE },
+  track: { text: 'Vyber hlavní kolej 1: projíždějící vlak má jet po hlavní koleji.', target: TARGET.track1 },
+  crossing: { text: 'Nákladní vlak se blíží k přejezdu. Zavři ho, než k němu dojede.', target: TARGET.crossing },
+  wait: { text: 'Cesta je postavená. Počkej, až nákladní vlak projede.', target: null }
 };
 
 // Kroky tutoriálu: každý má text, cíl bubliny (null = bublina bez šipky) a podmínku, kdy je splněn
@@ -77,14 +86,14 @@ const STEPS = [
     done: (s) => ['stopped', 'departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjede nejdříve v čase ze sloupce „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavři kliknutím na silnici.',
-    target: TARGET.crossing,
-    done: (s) => s.game.crossings.E.state === 'closed'
-  },
-  {
-    text: 'Klikni na odjezdové návěstidlo koleje 2. Vlak odjede, až nastane čas odjezdu.',
+    text: 'Vlak odjede nejdříve v čase ze sloupce „Odj.“ v jízdním řádu. Klikni na odjezdové návěstidlo koleje 2 a postav mu odjezdovou cestu.',
     target: TARGET.departE,
     done: (s) => Boolean(s.os.route && s.os.route.mode === 'depart') || ['departing', 'done'].includes(s.os.state)
+  },
+  {
+    text: (s) => DEPARTURE_STEP[departurePhase(s)].text,
+    target: (s) => DEPARTURE_STEP[departurePhase(s)].target,
+    done: (s) => s.game.crossings.E.state === 'closed' || s.os.state === 'done'
   },
   {
     text: 'Vlak odjíždí. Až přejezd přejede, klikni na silnici a znovu ho otevři, ať auta nečekají zbytečně.',
