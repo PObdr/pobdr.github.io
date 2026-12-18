@@ -204,6 +204,7 @@ export class Controller {
       recordIndex: 0
     };
 
+    this.achievements.beginSession();
     this.tutorial = options.tutorial ? new Tutorial() : null;
     this.crossed = new Set();
     this.ui.selectedSide = null;
@@ -316,6 +317,9 @@ export class Controller {
     }
 
     const ctx = this.context(true);
+
+    this.achievements.finishShift(ctx);
+
     const fresh = this.achievements.evaluate(ctx);
     const best = this.achievements.recordBest(this.session.key, ctx.score);
 
@@ -334,7 +338,7 @@ export class Controller {
 
     if (fresh.length) {
       extra += '<h3>Nové úspěchy</h3><ul class="achList">' + fresh.map((a) => {
-        return '<li>🏆 ' + a.name + '<small>' + a.desc + '</small></li>';
+        return '<li>' + a.icon + ' ' + a.name + '<small>' + a.desc + '</small></li>';
       }).join('') + '</ul>';
     }
 
@@ -357,15 +361,19 @@ export class Controller {
     });
   }
 
-  // Úspěchy se kontrolují průběžně, aby se oznámení objevilo hned po splnění.
+  // Úspěchy se kontrolují průběžně, aby se oznámení objevilo hned po splnění. Při každé kontrole se
+  // započítají i celkové statistiky pro dlouhodobé úspěchy, takže se neztratí ani při zavření prohlížeče.
   checkLive(now) {
     if (!this.game || this.session.ended || this.session.tutorial) {
       return;
     }
 
     if (now - this.lastCheck > CHECK_EVERY_MS) {
+      const ctx = this.context(false);
+
       this.lastCheck = now;
-      this.achievements.evaluate(this.context(false));
+      this.achievements.sync(ctx);
+      this.achievements.evaluate(ctx);
     }
   }
 
