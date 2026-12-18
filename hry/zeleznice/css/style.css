@@ -394,19 +394,6 @@ thead th {
   border-radius: 10px;
 }
 
-.stationCard {
-  display: block;
-  margin: 6px 0;
-  padding: 8px 10px;
-  border: 1px solid #445;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.stationCard input {
-  margin-right: 8px;
-}
-
 @media (max-width: 900px) {
   body {
     height: auto;

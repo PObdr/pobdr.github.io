@@ -125,7 +125,7 @@
     align-items: center;
   }
 
-  /* Zatímá hra pod otevřeným panelem; klepnutím do ní se panel zavře. */
+  /* Zatemní hru pod otevřeným panelem; klepnutím do ní se panel zavře. */
   .drawerBackdrop {
     position: fixed;
     inset: 0;
