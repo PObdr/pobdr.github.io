@@ -137,7 +137,7 @@ export const ACHIEVEMENTS = [
   station(G[1], 'sedlec', 'tower', 'Sedlec zvládnut', 'v Sedlci'),
   station(G[1], 'uzlov', 'shuffle', 'Uzlov zvládnut', 'v Uzlově'),
   station(G[1], 'rozcesti', 'signpost', 'Rozcestí zvládnuto', 'na Rozcestí'),
-  station(G[1], 'kutna-hora', 'church', 'Kutná Hora zvládnuta', 'v Kutné Hoře hl. n.'),
+  station(G[1], 'kutna-hora', 'church', 'Hora zvládnuta', 'na Hoře'),
   station(G[1], 'krizov', 'cross', 'Křížov zvládnut', 'v Křížově'),
   allOf(G[1], 'tierEasy', 'diff1', 'Lokálky zvládnuty', 'Zvládni všechny stanice lehké obtížnosti.', TIERS[0]),
   allOf(G[1], 'tierMedium', 'diff2', 'Hlavní tratě zvládnuty', 'Zvládni všechny stanice střední obtížnosti.', TIERS[1]),
