@@ -46,7 +46,7 @@ const STEPS = [
     done: (s) => Boolean(s.os.route && s.os.route.mode === 'depart') || ['departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjíždí. Když přejezd přejede, znovu ho otevřete, ať auta nevčekají zbytečně.',
+    text: 'Vlak odjíždí. Když přejezd přejede, znovu ho otevřete, ať auta nečekají zbytečně.',
     done: (s) => s.os.state === 'done' && crossingOpen(s)
   },
   {

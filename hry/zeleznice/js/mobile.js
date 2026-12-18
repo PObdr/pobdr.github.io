@@ -1,5 +1,5 @@
 // Podpora hraní na mobilu: dotykové zařízení, výzva k otočení na šířku, výsuvný panel s jízdním
-// řádem a celá obrazovka. Vzhled ve stavích „natvrdo“ řeší css/mobile.css, stejnými podmínkami.
+// řádem a celá obrazovka. Vzhled ve stavech „natvrdo“ řeší css/mobile.css, stejnými podmínkami.
 
 const PORTRAIT_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 900px)';
 const TOUCH_QUERY = '(pointer: coarse)';
@@ -58,7 +58,7 @@ function setupDrawer() {
 }
 
 // hooks.onPortrait a hooks.onLandscape se zavolají při každé změně orientace dotykového zařízení;
-// řadč na portrait hru zastaví a po otočení ji znovu rozběhne.
+// řadič na portrait hru zastaví a po otočení ji znovu rozběhne.
 export function setupMobile(hooks) {
   const portrait = window.matchMedia(PORTRAIT_QUERY);
   const closeDrawer = setupDrawer();
