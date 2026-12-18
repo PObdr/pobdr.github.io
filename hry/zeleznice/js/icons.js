@@ -8,6 +8,18 @@ const CLOUD = 'M7 17a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 17 8.6 3.9 3.9 0 0 1 17 17z
 
 const SUN_RAYS = 'M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4';
 
+// Čtyři sloupce obtížnosti: vyplněné podle úrovně (1 až 4), ostatní jsou útlum.
+function bars(level) {
+  const heights = [6, 10, 14, 18];
+
+  return heights.map((h, i) => {
+    const filled = i < level;
+
+    return '<rect x="' + (3 + i * 5) + '" y="' + (21 - h) + '" width="3.4" height="' + h + '" rx="1" ' +
+      'fill="currentColor" stroke="none" opacity="' + (filled ? 1 : 0.22) + '"/>';
+  }).join('');
+}
+
 const SHAPES = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   infinity: '<path d="M7 8c-2.2 0-4 1.8-4 4s1.8 4 4 4c4 0 6-8 10-8 2.2 0 4 1.8 4 4s-1.8 4-4 4c-4 0-6-8-10-8z"/>',
@@ -76,7 +88,15 @@ const SHAPES = {
   repeat: '<path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"/>',
   rails: '<path d="M8 3L5 21M16 3l3 18M6.5 8h11M5.8 13h12.4M5.3 18h13.4"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"/>'
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4"/>',
+  sprout: '<path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3 2-5 6-5 0 3-2 5-6 5z"/>',
+  loop: '<path d="M3 12h5M16 12h5M8 12c0-4 8-4 8 0M8 12c0 4 8 4 8 0"/>',
+  tower: '<path d="M7 3h10l-1 5H8zM9 8l-2 13M15 8l2 13M8 14h8M7.5 21h9"/>',
+  signpost: '<path d="M12 3v18M5 6h10l3 2.5-3 2.5H5zM19 14H9l-3 2.5L9 19h10z"/>',
+  diff1: bars(1),
+  diff2: bars(2),
+  diff3: bars(3),
+  diff4: bars(4)
 };
 
 // Okraje mapky stanice na schématu: vodorovně od západího po východní návěstidlo, svisle podle kolejí.
@@ -96,15 +116,7 @@ export function icon(name, size) {
 
 // Obtížnost jako čtyři sloupce, vyplněné podle úrovně (1 až 4), ostatní jsou útlum.
 export function difficultyIcon(level, size) {
-  const heights = [6, 10, 14, 18];
-  const bars = heights.map((h, i) => {
-    const filled = i < level;
-
-    return '<rect x="' + (3 + i * 5) + '" y="' + (21 - h) + '" width="3.4" height="' + h + '" rx="1" ' +
-      'fill="currentColor" stroke="none" opacity="' + (filled ? 1 : 0.22) + '"/>';
-  }).join('');
-
-  return wrap(bars, size || 36);
+  return wrap(bars(level), size || 36);
 }
 
 // Svislý rozsah mapky: koleje stanice s okrajem; severní větev a druhá trať dostanou navíc místo,
