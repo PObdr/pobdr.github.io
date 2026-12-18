@@ -398,12 +398,12 @@ export class Controller {
     }
 
     this.ui.selectedSide = this.ui.selectedSide === side ? null : side;
-    this.game.notice = this.ui.selectedSide ? 'Vyberte kolej pro vjezd.' : '';
+    this.game.notice = this.ui.selectedSide ? 'Vyber kolej pro vjezd.' : '';
   }
 
   chooseTrack(row) {
     if (!this.ui.selectedSide) {
-      this.game.notice = 'Nejdřív vyberte vjezdové návěstidlo (Z, V nebo S).';
+      this.game.notice = 'Nejdřív vyber vjezdové návěstidlo (Z, V nebo S).';
       return;
     }
 
@@ -448,12 +448,12 @@ export class Controller {
       this.selectSide(t.side);
 
       if (this.ui.selectedSide) {
-        this.game.notice = t.no + ': vyberte kolej pro vjezd.';
+        this.game.notice = t.no + ': vyber kolej pro vjezd.';
       }
     } else if (this.game.findDepartable(t.row) === t) {
       this.game.setDepartRoute(t.row);
     } else if (this.game.canCancel(t)) {
-      this.game.notice = 'Cesta pro ' + t.no + ' je postavena. Zrušit ji můžete v jízdním řádu.';
+      this.game.notice = 'Cesta pro ' + t.no + ' je postavena. Zrušit ji můžeš v jízdním řádu.';
     } else {
       this.game.notice = t.no + ' už jede, cestu nelze měnit.';
     }
