@@ -56,6 +56,7 @@ export class EndlessGame extends Game {
     });
   }
 
+  // Nekonečný provoz nekončí vyčerpáním jízdního řádu, končí jen zablokováním nádraží (gameOver).
   tick(dt) {
     if (this.stopped) {
       return;
@@ -67,6 +68,6 @@ export class EndlessGame extends Game {
 
     super.tick(dt);
     this.prune();
-    this.finished = false;
+    this.finished = this.gameOver !== '';
   }
 }
