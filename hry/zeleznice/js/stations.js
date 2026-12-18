@@ -2,7 +2,7 @@ export const STATIONS = [
   {
     id: 'lipova',
     name: 'Lipová',
-    description: 'Lehká – 3 koleje, přejezd na východním zhlaví.',
+    description: 'Lehčí – 3 koleje, přejezd na východním zhlaví.',
     start: '07:56',
     crossings: ['E'],
     tracks: [
@@ -25,6 +25,56 @@ export const STATIONS = [
     ]
   },
   {
+    id: 'zahradky',
+    name: 'Zahrádky',
+    description: 'Lehčí – 3 koleje, přejezd na západním zhlaví, klidný místní provoz.',
+    start: '07:58',
+    crossings: ['W'],
+    tracks: [
+      { row: 0, name: '1', platform: false },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 4601', kind: 'Os', side: 'W', time: '08:01', dwell: 1, stop: true, plan: '2' },
+      { no: 'Os 4602', kind: 'Os', side: 'E', time: '08:04', dwell: 1, stop: true, plan: '3' },
+      { no: 'Nex 53101', kind: 'Nex', side: 'W', time: '08:08', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 4603', kind: 'Os', side: 'E', time: '08:11', dwell: 2, stop: true, plan: '2' },
+      { no: 'Sp 1731', kind: 'Sp', side: 'W', time: '08:15', dwell: 1, stop: true, plan: '3' },
+      { no: 'R 661', kind: 'R', side: 'E', time: '08:19', dwell: 1, stop: true, plan: '2' },
+      { no: 'Os 4604', kind: 'Os', side: 'W', time: '08:22', dwell: 2, stop: true, plan: '3' },
+      { no: 'Ex 541', kind: 'Ex', side: 'E', time: '08:26', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 4605', kind: 'Os', side: 'W', time: '08:29', dwell: 1, stop: true, plan: '2' },
+      { no: 'Os 4606', kind: 'Os', side: 'E', time: '08:32', dwell: 1, stop: true, plan: '3' },
+      { no: 'Nex 53102', kind: 'Nex', side: 'E', time: '08:36', dwell: 0, stop: false, plan: '1' }
+    ]
+  },
+  {
+    id: 'ledce',
+    name: 'Ledce',
+    description: 'Lehčí – 3 koleje bez přejezdu, jen nástupiště a průjezdy.',
+    start: '08:00',
+    crossings: [],
+    tracks: [
+      { row: 0, name: '1', platform: false },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 4701', kind: 'Os', side: 'W', time: '08:03', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 4702', kind: 'Os', side: 'E', time: '08:05', dwell: 2, stop: true, plan: '3' },
+      { no: 'Ex 542', kind: 'Ex', side: 'W', time: '08:10', dwell: 0, stop: false, plan: '1' },
+      { no: 'Nex 53201', kind: 'Nex', side: 'E', time: '08:13', dwell: 0, stop: false, plan: '1' },
+      { no: 'Sp 1741', kind: 'Sp', side: 'E', time: '08:17', dwell: 1, stop: true, plan: '2' },
+      { no: 'Os 4703', kind: 'Os', side: 'W', time: '08:20', dwell: 2, stop: true, plan: '3' },
+      { no: 'R 662', kind: 'R', side: 'W', time: '08:24', dwell: 1, stop: true, plan: '2' },
+      { no: 'Os 4704', kind: 'Os', side: 'E', time: '08:27', dwell: 2, stop: true, plan: '3' },
+      { no: 'Nex 53202', kind: 'Nex', side: 'W', time: '08:31', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 4705', kind: 'Os', side: 'W', time: '08:34', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 4706', kind: 'Os', side: 'E', time: '08:36', dwell: 2, stop: true, plan: '3' }
+    ]
+  },
+  {
     id: 'stredov',
     name: 'Středov',
     description: 'Střední – 4 koleje, křižování osobních vlaků, průjezdy nákladních a expresu, 2 přejezdy.',
@@ -44,32 +94,6 @@ export const STATIONS = [
       { no: 'Ex 531', kind: 'Ex', side: 'W', time: '08:31', dwell: 0, stop: false, plan: '1' },
       { no: 'Nex 52202', kind: 'Nex', side: 'E', time: '08:37', dwell: 0, stop: false, plan: '1' },
       { no: 'R 645', kind: 'R', side: 'W', time: '08:41', dwell: 1, stop: true, plan: '1' }
-    ]
-  },
-  {
-    id: 'uzlov',
-    name: 'Uzlov',
-    description: 'Těžká – 5 kolejí, dvě křižování osobních vlaků, rychlíky a expres, 2 přejezdy.',
-    start: '07:58',
-    crossings: ['W', 'E'],
-    tracks: [
-      { row: -2, name: '5', platform: false },
-      { row: -1, name: '4', platform: true },
-      { row: 0, name: '1', platform: true },
-      { row: 1, name: '2', platform: true },
-      { row: 2, name: '3', platform: true }
-    ],
-    trains: [
-      { no: 'Os 6101', kind: 'Os', side: 'W', time: '08:05', dwell: 2, stop: true, plan: '2' },
-      { no: 'Os 6102', kind: 'Os', side: 'E', time: '08:07', dwell: 2, stop: true, plan: '4' },
-      { no: 'Nex 61501', kind: 'Nex', side: 'W', time: '08:13', dwell: 0, stop: false, plan: '1' },
-      { no: 'R 651', kind: 'R', side: 'E', time: '08:17', dwell: 1, stop: true, plan: '1' },
-      { no: 'Sp 1901', kind: 'Sp', side: 'W', time: '08:22', dwell: 1, stop: true, plan: '2' },
-      { no: 'Ex 561', kind: 'Ex', side: 'E', time: '08:27', dwell: 0, stop: false, plan: '1' },
-      { no: 'Os 6103', kind: 'Os', side: 'W', time: '08:31', dwell: 2, stop: true, plan: '3' },
-      { no: 'Os 6104', kind: 'Os', side: 'E', time: '08:33', dwell: 2, stop: true, plan: '4' },
-      { no: 'Nex 61502', kind: 'Nex', side: 'W', time: '08:39', dwell: 0, stop: false, plan: '1' },
-      { no: 'R 653', kind: 'R', side: 'E', time: '08:43', dwell: 1, stop: true, plan: '1' }
     ]
   },
   {
@@ -100,9 +124,89 @@ export const STATIONS = [
     ]
   },
   {
+    id: 'sedlec',
+    name: 'Sedlec',
+    description: 'Střední – 4 koleje, přejezd na východním zhlaví, střídající se osobní vlaky a rychlíky na hlavní koleji.',
+    start: '08:00',
+    crossings: ['E'],
+    tracks: [
+      { row: -1, name: '4', platform: false },
+      { row: 0, name: '1', platform: true },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 7201', kind: 'Os', side: 'W', time: '08:04', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 7202', kind: 'Os', side: 'E', time: '08:06', dwell: 2, stop: true, plan: '3' },
+      { no: 'Nex 74101', kind: 'Nex', side: 'W', time: '08:10', dwell: 0, stop: false, plan: '1' },
+      { no: 'R 711', kind: 'R', side: 'E', time: '08:14', dwell: 1, stop: true, plan: '1' },
+      { no: 'Sp 2021', kind: 'Sp', side: 'W', time: '08:18', dwell: 1, stop: true, plan: '2' },
+      { no: 'Os 7203', kind: 'Os', side: 'E', time: '08:20', dwell: 2, stop: true, plan: '3' },
+      { no: 'Ex 581', kind: 'Ex', side: 'E', time: '08:25', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 7204', kind: 'Os', side: 'W', time: '08:28', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 7205', kind: 'Os', side: 'E', time: '08:30', dwell: 2, stop: true, plan: '3' },
+      { no: 'Nex 74102', kind: 'Nex', side: 'E', time: '08:35', dwell: 0, stop: false, plan: '1' },
+      { no: 'R 713', kind: 'R', side: 'W', time: '08:39', dwell: 1, stop: true, plan: '1' }
+    ]
+  },
+  {
+    id: 'uzlov',
+    name: 'Uzlov',
+    description: 'Těžká – 5 kolejí, dvě křižování osobních vlaků, rychlíky a expres, 2 přejezdy.',
+    start: '07:58',
+    crossings: ['W', 'E'],
+    tracks: [
+      { row: -2, name: '5', platform: false },
+      { row: -1, name: '4', platform: true },
+      { row: 0, name: '1', platform: true },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 6101', kind: 'Os', side: 'W', time: '08:05', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 6102', kind: 'Os', side: 'E', time: '08:07', dwell: 2, stop: true, plan: '4' },
+      { no: 'Nex 61501', kind: 'Nex', side: 'W', time: '08:13', dwell: 0, stop: false, plan: '1' },
+      { no: 'R 651', kind: 'R', side: 'E', time: '08:17', dwell: 1, stop: true, plan: '1' },
+      { no: 'Sp 1901', kind: 'Sp', side: 'W', time: '08:22', dwell: 1, stop: true, plan: '2' },
+      { no: 'Ex 561', kind: 'Ex', side: 'E', time: '08:27', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 6103', kind: 'Os', side: 'W', time: '08:31', dwell: 2, stop: true, plan: '3' },
+      { no: 'Os 6104', kind: 'Os', side: 'E', time: '08:33', dwell: 2, stop: true, plan: '4' },
+      { no: 'Nex 61502', kind: 'Nex', side: 'W', time: '08:39', dwell: 0, stop: false, plan: '1' },
+      { no: 'R 653', kind: 'R', side: 'E', time: '08:43', dwell: 1, stop: true, plan: '1' }
+    ]
+  },
+  {
+    id: 'rozcesti',
+    name: 'Rozcestí',
+    description: 'Těžká – 5 kolejí, přejezd na západním zhlaví, hustý sled osobních vlaků, rychlíků a průjezdů.',
+    start: '08:00',
+    crossings: ['W'],
+    tracks: [
+      { row: -2, name: '5', platform: false },
+      { row: -1, name: '4', platform: true },
+      { row: 0, name: '1', platform: true },
+      { row: 1, name: '2', platform: true },
+      { row: 2, name: '3', platform: true }
+    ],
+    trains: [
+      { no: 'Os 6201', kind: 'Os', side: 'W', time: '08:04', dwell: 2, stop: true, plan: '2' },
+      { no: 'Os 6202', kind: 'Os', side: 'E', time: '08:06', dwell: 2, stop: true, plan: '4' },
+      { no: 'Nex 63501', kind: 'Nex', side: 'E', time: '08:10', dwell: 0, stop: false, plan: '1' },
+      { no: 'Sp 1911', kind: 'Sp', side: 'W', time: '08:13', dwell: 1, stop: true, plan: '3' },
+      { no: 'R 671', kind: 'R', side: 'E', time: '08:16', dwell: 1, stop: true, plan: '1' },
+      { no: 'Os 6203', kind: 'Os', side: 'W', time: '08:20', dwell: 2, stop: true, plan: '2' },
+      { no: 'Ex 563', kind: 'Ex', side: 'E', time: '08:24', dwell: 0, stop: false, plan: '1' },
+      { no: 'Os 6204', kind: 'Os', side: 'E', time: '08:26', dwell: 2, stop: true, plan: '4' },
+      { no: 'Os 6205', kind: 'Os', side: 'W', time: '08:29', dwell: 2, stop: true, plan: '3' },
+      { no: 'Nex 63502', kind: 'Nex', side: 'W', time: '08:33', dwell: 0, stop: false, plan: '1' },
+      { no: 'R 673', kind: 'R', side: 'E', time: '08:37', dwell: 1, stop: true, plan: '1' },
+      { no: 'Os 6206', kind: 'Os', side: 'E', time: '08:40', dwell: 2, stop: true, plan: '2' }
+    ]
+  },
+  {
     id: 'kutna-hora',
     name: 'Kutná Hora hl. n.',
-    description: 'Inspirováno Kutnou Horou – 4 koleje bez přejezdu, couvání úvratí na město a sever; vlaky ze severu a na sever jezdí jen přes kolej 4.',
+    description: 'Inspirováno Kutnou Horou – 4 koleje bez přejezdu, couvání úvraťí na město a sever; vlaky ze severu a na sever jezdí jen přes kolej 4.',
     start: '08:00',
     crossings: [],
     north: { rows: [-1] },

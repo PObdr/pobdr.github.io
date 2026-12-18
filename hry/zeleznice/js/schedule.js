@@ -8,8 +8,12 @@ const DEFAULT_PROFILE = { intensity: 1, numbers: { Os: 7100, Sp: 2000, R: 700, E
 
 const PROFILES = {
   lipova: { intensity: 0.75, numbers: { Os: 4500, Sp: 1700, R: 640, Ex: 550, SC: 510, Nex: 51100 } },
+  zahradky: { intensity: 0.7, numbers: { Os: 4600, Sp: 1730, R: 660, Ex: 540, SC: 515, Nex: 53100 } },
+  ledce: { intensity: 0.6, numbers: { Os: 4700, Sp: 1740, R: 662, Ex: 542, SC: 518, Nex: 53200 } },
   stredov: { intensity: 1, numbers: { Os: 5100, Sp: 1800, R: 645, Ex: 530, SC: 520, Nex: 52200 } },
+  sedlec: { intensity: 1.1, numbers: { Os: 7200, Sp: 2020, R: 710, Ex: 580, SC: 525, Nex: 74100 } },
   uzlov: { intensity: 1.4, numbers: { Os: 6100, Sp: 1900, R: 650, Ex: 560, SC: 530, Nex: 61500 } },
+  rozcesti: { intensity: 1.3, numbers: { Os: 6200, Sp: 1910, R: 670, Ex: 563, SC: 535, Nex: 63500 } },
   krizov: { intensity: 0.9, numbers: { Os: 8100, Sp: 2100, R: 800, Ex: 800, SC: 540, Nex: 80300 } }
 };
 
@@ -20,7 +24,7 @@ const LINE_NUMBER_SHIFT = 1000;
 const LINE_GAP_BEFORE = 3;
 const LINE_GAP_AFTER = 3;
 
-// Rychlíková dávka: podíl expresu (nezaštává), Pendolina SC (zastává), rychlíku R a spěchaného Sp.
+// Rychlíková dávka: podíl expresu (nezastává), Pendolina SC (zastává), rychlíku R a spěchaného Sp.
 const FAST_EX = 0.2;
 const FAST_SC = 0.35;
 const FAST_R = 0.7;
@@ -223,7 +227,7 @@ export class ScheduleGenerator {
     };
   }
 
-  // Dvojice osobních vlaků z obou stran, které se ve stanici křižují.
+  // Dvojice osobních vlaků z obou stran, které se ve stanici křížují.
   pairEvent(t) {
     const first = this.rng() < 0.5 ? 'W' : 'E';
     const second = opposite(first);
