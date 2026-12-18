@@ -8,7 +8,7 @@ const CLOUD = 'M7 17a4 4 0 0 1-.4-7.98A5.5 5.5 0 0 1 17 8.6 3.9 3.9 0 0 1 17 17z
 
 const SUN_RAYS = 'M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4';
 
-// Čtyři sloupce obtížnosti: vyplněné podle úrovně (1 až 4), ostatní jsou útlum.
+// Čtyji sloupce obtížnosti: vyplněné podle úrovně (1 až 4), ostatní jsou útlum.
 function bars(level) {
   const heights = [6, 10, 14, 18];
 
@@ -23,7 +23,6 @@ function bars(level) {
 const SHAPES = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   infinity: '<path d="M7 8c-2.2 0-4 1.8-4 4s1.8 4 4 4c4 0 6-8 10-8 2.2 0 4 1.8 4 4s-1.8 4-4 4c-4 0-6-8-10-8z"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5M12 17h.01"/>',
   play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/>',
@@ -33,7 +32,6 @@ const SHAPES = {
   wind: '<path d="M3 9h10a3 3 0 1 0-3-3M3 15h14a3 3 0 1 1-3 3M3 12h7"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v2a3 3 0 0 0 4 2.8M16 6h4v2a3 3 0 0 1-4 2.8M12 13v4M8 20h8M10 17h4"/>',
   book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
-  list: '<path d="M6 7h12M6 12h12M6 17h8"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="' + SUN_RAYS + '"/>',
   sunrise: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 9V4M9.5 6.5L12 4l2.5 2.5"/>',
@@ -76,8 +74,11 @@ const SHAPES = {
   crossing: '<path d="M12 12v9M5 5l14 8M19 5L5 13"/>',
   car: '<path d="M3 16v-3l2-5h14l2 5v3zM7 19v-3M17 19v-3M5 12h14"/>',
   thumb: '<path d="M7 11l4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2l-1 7a2 2 0 0 1-2 2H7zM3 11h4v10H3z"/>',
-  pedestrian: '<circle cx="12" cy="5" r="2"/><path d="M12 8v6M9 21l3-7 3 7M8 11l4-3 4 3"/>',
-  stop: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM8 12h8"/>',
+
+  // Ochránce přejezdů (klíč pedestrian) a Strážce přejezdů (klíč stop): názvy klíčů jsou staré, ikony
+  // jsou štít s přejezdovým křížem a přejezd (kříž na sloupku) uvnitř kruhové bubliny.
+  pedestrian: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',
+  stop: '<circle cx="12" cy="12" r="10"/><path d="M8 7l8 6M16 7l-8 6M12 10v8M9.5 18h5"/>',
   bullet: '<path d="M2 14c0-3 3-6 8-6h8c3 0 4 2 4 6zM2 14v3h20v-3M6 11h3M11 11h3M6 20l2-3M18 20l-2-3"/>',
   bulletFast: '<path d="M6 14c0-3 2-6 6-6h6c3 0 4 2 4 6zM6 14v3h16v-3M10 11h3M2 9h3M1 12h3M2 15h2M8 20l1.5-3M19 20l-1.5-3"/>',
   bus: '<rect x="4" y="4" width="16" height="14" rx="2"/><path d="M4 11h16M8 18v2M16 18v2M7 15h.01M17 15h.01M7 7h4"/>',
