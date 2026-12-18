@@ -54,8 +54,9 @@ function plain(value, max) {
   return Math.min(value, max) + ' / ' + max;
 }
 
+// Herní čas se ukládá v sekundách (value i max), zobrazuje se v hodinách.
 function hours(value, max) {
-  return (Math.min(value, max * HOUR) / HOUR).toFixed(1).replace('.', ',') + ' / ' + max + ' h';
+  return (Math.min(value, max) / HOUR).toFixed(1).replace('.', ',') + ' / ' + (max / HOUR) + ' h';
 }
 
 const G = GROUPS;
