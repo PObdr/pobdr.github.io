@@ -323,18 +323,13 @@ export class Controller {
     const fresh = this.achievements.evaluate(ctx);
     const best = this.achievements.recordBest(this.session.key, ctx.score);
 
-    this.decorateResults(ctx, fresh, best);
+    this.decorateResults(fresh, best);
   }
 
-  decorateResults(ctx, fresh, best) {
+  // K výsledkům (text s body dává pohled) přidá rekord a nově získané úspěchy.
+  decorateResults(fresh, best) {
     const body = byId('resultsBody');
-    const first = body.querySelector('p');
-    const minutes = Math.floor(ctx.elapsed / 60);
     let extra = '<p class="record">Rekord: ' + best.best + ' b.' + (best.isNew ? ' – nový rekord!' : '') + '</p>';
-
-    if (this.session.mode === 'endless' && first) {
-      first.innerHTML = 'Celkem bodů: <strong>' + ctx.score + '</strong> (odbaveno ' + ctx.handled + ' vlaků za ' + minutes + ' min)';
-    }
 
     if (fresh.length) {
       extra += '<h3>Nové úspěchy</h3><ul class="achList">' + fresh.map((a) => {
