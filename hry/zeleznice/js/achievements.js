@@ -6,10 +6,18 @@ const STATION_PERCENT = 0.6;
 const RUSH_PARTS = ['rush-am', 'rush-pm'];
 const ALL_KINDS = ['Os', 'Sp', 'R', 'Ex', 'SC', 'Nex'];
 const ALL_WEATHER = ['clear', 'rain', 'snow', 'fog'];
-const NETWORK_STATIONS = ['lipova', 'stredov', 'uzlov'];
-const ALL_STATIONS = ['lipova', 'stredov', 'uzlov', 'brodec', 'kutna-hora', 'krizov'];
 const PERFECT_PERCENT = 0.95;
 const HOUR = 3600;
+
+// Stanice podle obtížnosti (stejné rozdělení jako v menu, viz levelOf v menu.js). Id úspěchu stanice
+// je shodné s id stanice.
+const TIERS = [
+  ['lipova', 'zahradky', 'ledce'],
+  ['stredov', 'brodec', 'sedlec'],
+  ['uzlov', 'rozcesti'],
+  ['kutna-hora', 'krizov']
+];
+const ALL_STATIONS = [].concat(...TIERS);
 
 // Barva odemknuté a zamčené ikony (SVG ikony berou barvu z currentColor).
 const ICON_UNLOCKED = '#f1c40f';
@@ -31,6 +39,35 @@ function emptyTotals() {
 // hrami; doplňuje evaluate). Pole icon je název SVG ikony z icons.js.
 function stationMastered(id) {
   return (c) => c.completed && c.stationId === id && c.percent >= STATION_PERCENT;
+}
+
+// Úspěch za zvládnutí stanice; popis se skládá z pádu („v Lipové“, „ve Středově“).
+function station(group, id, iconName, name, where) {
+  return {
+    id: id,
+    group: group,
+    icon: iconName,
+    name: name,
+    desc: 'Dokonči směnu ' + where + ' s alespoň 60 % bodů.',
+    test: stationMastered(id)
+  };
+}
+
+// Úspěch za zvládnutí všech stanic ze seznamu; postup je počet zvládnutých stanic.
+function allOf(group, id, iconName, name, desc, list) {
+  return {
+    id: id,
+    group: group,
+    icon: iconName,
+    name: name,
+    desc: desc,
+    test: (c, has) => list.every(has),
+    progress: (t, has) => {
+      const value = list.filter(has).length;
+
+      return { value: value, max: list.length, text: plain(value, list.length) };
+    }
+  };
 }
 
 function count(map, key) {
@@ -92,80 +129,34 @@ export const ACHIEVEMENTS = [
     desc: 'Dokonči jakoukoli směnu.',
     test: (c) => c.completed
   },
-  {
-    id: 'lipova',
-    group: G[1],
-    icon: 'tree',
-    name: 'Lipová zvládnuta',
-    desc: 'Dokonči směnu v Lipové s alespoň 60 % bodů.',
-    test: stationMastered('lipova')
-  },
-  {
-    id: 'stredov',
-    group: G[1],
-    icon: 'town',
-    name: 'Středov zvládnut',
-    desc: 'Dokonči směnu ve Středově s alespoň 60 % bodů.',
-    test: stationMastered('stredov')
-  },
-  {
-    id: 'uzlov',
-    group: G[1],
-    icon: 'shuffle',
-    name: 'Uzlov zvládnut',
-    desc: 'Dokonči směnu v Uzlově s alespoň 60 % bodů.',
-    test: stationMastered('uzlov')
-  },
-  {
-    id: 'brodec',
-    group: G[1],
-    icon: 'ford',
-    name: 'Brodec zvládnut',
-    desc: 'Dokonči směnu v Brodci s alespoň 60 % bodů.',
-    test: stationMastered('brodec')
-  },
-  {
-    id: 'kutna-hora',
-    group: G[1],
-    icon: 'church',
-    name: 'Kutná Hora zvládnuta',
-    desc: 'Dokonči směnu v Kutné Hoře hl. n. s alespoň 60 % bodů.',
-    test: stationMastered('kutna-hora')
-  },
-  {
-    id: 'krizov',
-    group: G[1],
-    icon: 'cross',
-    name: 'Křížov zvládnut',
-    desc: 'Dokonči směnu v Křížově s alespoň 60 % bodů.',
-    test: stationMastered('krizov')
-  },
+  station(G[1], 'lipova', 'tree', 'Lipová zvládnuta', 'v Lipové'),
+  station(G[1], 'zahradky', 'sprout', 'Zahrádky zvládnuty', 'v Zahrádkách'),
+  station(G[1], 'ledce', 'loop', 'Ledce zvládnuty', 'v Ledcích'),
+  station(G[1], 'stredov', 'town', 'Středov zvládnut', 've Středově'),
+  station(G[1], 'brodec', 'ford', 'Brodec zvládnut', 'v Brodci'),
+  station(G[1], 'sedlec', 'tower', 'Sedlec zvládnut', 'v Sedlci'),
+  station(G[1], 'uzlov', 'shuffle', 'Uzlov zvládnut', 'v Uzlově'),
+  station(G[1], 'rozcesti', 'signpost', 'Rozcestí zvládnuto', 'na Rozcestí'),
+  station(G[1], 'kutna-hora', 'church', 'Kutná Hora zvládnuta', 'v Kutné Hoře hl. n.'),
+  station(G[1], 'krizov', 'cross', 'Křížov zvládnut', 'v Křížově'),
+  allOf(G[1], 'tierEasy', 'diff1', 'Lokálky zvládnuty', 'Zvládni všechny stanice lehké obtížnosti.', TIERS[0]),
+  allOf(G[1], 'tierMedium', 'diff2', 'Hlavní tratě zvládnuty', 'Zvládni všechny stanice střední obtížnosti.', TIERS[1]),
+  allOf(G[1], 'tierHard', 'diff3', 'Uzly zvládnuty', 'Zvládni všechny stanice těžké obtížnosti.', TIERS[2]),
+  allOf(G[1], 'tierExpert', 'diff4', 'Expert zvládnut', 'Zvládni obě stanice obtížnosti Expert.', TIERS[3]),
   {
     id: 'network',
     group: G[1],
     icon: 'map',
     name: 'Dispečer sítě',
-    desc: 'Zvládni Lipovou, Středov i Uzlov.',
-    test: (c, has) => NETWORK_STATIONS.every(has),
+    desc: 'Zvládni alespoň jednu stanici z každé obtížnosti.',
+    test: (c, has) => TIERS.every((tier) => tier.some(has)),
     progress: (t, has) => {
-      const value = NETWORK_STATIONS.filter(has).length;
+      const value = TIERS.filter((tier) => tier.some(has)).length;
 
-      return { value: value, max: NETWORK_STATIONS.length, text: plain(value, NETWORK_STATIONS.length) };
+      return { value: value, max: TIERS.length, text: plain(value, TIERS.length) };
     }
   },
-  {
-    id: 'master',
-    group: G[1],
-    icon: 'crown',
-    name: 'Mistr dispečer',
-    desc: 'Zvládni všech šest stanic.',
-    test: (c, has) => ALL_STATIONS.every(has),
-    progress: (t, has) => {
-      const value = ALL_STATIONS.filter(has).length;
-
-      return { value: value, max: ALL_STATIONS.length, text: plain(value, ALL_STATIONS.length) };
-    }
-  },
+  allOf(G[1], 'master', 'crown', 'Mistr dispečer', 'Zvládni všech ' + ALL_STATIONS.length + ' stanic.', ALL_STATIONS),
   {
     id: 'clean',
     group: G[1],
@@ -496,6 +487,8 @@ export class Achievements {
     }
   }
 
+  // Úspěchy se vyhodnocují v pořadí seznamu a odemknutý úspěch platí hned pro další v tomtéž průchodu,
+  // takže úspěchy za skupiny stanic stojí v seznamu až za úspěchy jednotlivých stanic.
   evaluate(context) {
     const fresh = [];
     const has = (id) => this.isUnlocked(id);
