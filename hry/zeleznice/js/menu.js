@@ -1,5 +1,4 @@
 import { icon, difficultyIcon, stationMap } from './icons.js';
-import { opposite } from './geometry.js';
 import { DEFAULT_DAYPART } from './daytime.js';
 
 const BASE_STEPS = ['Obtížnost', 'Stanice', 'Režim', 'Čas a počasí'];
@@ -9,13 +8,6 @@ const DIFFICULTIES = [
   { id: 'medium', name: 'Střední', text: 'Víc kolejí a křižování vlaků.', level: 2 },
   { id: 'hard', name: 'Těžká', text: 'Hustý provoz a pět kolejí.', level: 3 },
   { id: 'expert', name: 'Expert', text: 'Úvrať, druhá trať a křížení.', level: 4 }
-];
-
-// Hranice skóre složitosti stanice pro zařazení do obtížnosti (viz complexity).
-const LEVEL_LIMITS = [
-  { id: 'easy', below: 13.5 },
-  { id: 'medium', below: 16.5 },
-  { id: 'hard', below: 20 }
 ];
 
 const MODES = [
@@ -46,38 +38,9 @@ const PANELS = {
 
 const DEFAULT_TITLE = 'Nová hra';
 
-// Vlak, který odjíždí opačným koncem koleje, než přijel, couvá (stejná podmínka jako v modelu).
-function reverses(train) {
-  if (!train.stop || train.line) {
-    return false;
-  }
-
-  const to = train.to || opposite(train.side);
-
-  return (train.side !== 'E') !== (to === 'E');
-}
-
-// Složitost stanice z jejích dat: počet kolejí a přejezdů, severní větev, druhá trať, couvání
-// a hustota ručního jízdního řádu. Použije se jen u stanice bez pole difficulty (easy, medium, hard,
-// expert), které hodnotu přepíše.
-export function complexity(station) {
-  return station.tracks.length * 2 +
-    station.crossings.length * 1.5 +
-    station.trains.length * 0.5 +
-    (station.north ? 4 : 0) +
-    (station.line ? 5 : 0) +
-    station.trains.filter(reverses).length * 0.3;
-}
-
+// Obtížnost stanice je zadaná ručně v poli difficulty (easy, medium, hard, expert), viz stations.js.
 export function levelOf(station) {
-  if (station.difficulty) {
-    return station.difficulty;
-  }
-
-  const score = complexity(station);
-  const found = LEVEL_LIMITS.find((l) => score < l.below);
-
-  return found ? found.id : 'expert';
+  return station.difficulty;
 }
 
 function tile(group, value, selected, iconHtml, title, text) {
