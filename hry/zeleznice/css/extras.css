@@ -2,38 +2,6 @@
   color: #ffd166;
 }
 
-.options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin: 10px 0;
-}
-
-.options label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.9rem;
-}
-
-.options select {
-  font: inherit;
-  padding: 4px 6px;
-  color: #e8eaed;
-  background: #2b323b;
-  border: 1px solid #556;
-  border-radius: 6px;
-}
-
-.modes {
-  display: flex;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
 .menuButtons {
   display: flex;
   flex-wrap: wrap;
@@ -51,47 +19,13 @@
   vertical-align: middle;
 }
 
-.soundOptions label {
-  display: block;
-  padding: 2px 0;
-}
-
 /* Tlačítko počasí se zobrazí jen při jiném než jasném počasí */
 #weatherBtn.hidden {
   display: none;
 }
 
-/* Počasí: pohyb zajistí animace, vrstva se nepřekresluje každý snímek */
-@keyframes rainFall {
-  from {
-    transform: translate(0, 0);
-  }
-
-  to {
-    transform: translate(-128px, 460px);
-  }
-}
-
-@keyframes snowFall {
-  from {
-    transform: translateY(0);
-  }
-
-  to {
-    transform: translateY(460px);
-  }
-}
-
-@keyframes snowSway {
-  from {
-    transform: translateX(-14px);
-  }
-
-  to {
-    transform: translateX(14px);
-  }
-}
-
+/* Mlha: mraky plují třemi vrstvami (třídy drift-a až drift-c z weather.js). Déšť a sníh animuje
+   weather.js vlastními klíčovými snímky. */
 @keyframes fogDriftA {
   from {
     transform: translate(-110px, -8px);
@@ -122,18 +56,6 @@
   }
 }
 
-#weatherLayer .rain {
-  animation: rainFall 0.9s linear infinite;
-}
-
-#weatherLayer .snow {
-  animation: snowFall 12s linear infinite;
-}
-
-#weatherLayer .sway {
-  animation: snowSway 3.5s ease-in-out infinite alternate;
-}
-
 #weatherLayer .drift-a {
   animation: fogDriftA 45s ease-in-out infinite alternate;
 }
@@ -146,9 +68,6 @@
   animation: fogDriftC 55s ease-in-out infinite alternate;
 }
 
-#weatherLayer.paused .rain,
-#weatherLayer.paused .snow,
-#weatherLayer.paused .sway,
 #weatherLayer.paused .drift-a,
 #weatherLayer.paused .drift-b,
 #weatherLayer.paused .drift-c {
@@ -180,15 +99,7 @@
   display: none;
 }
 
-details {
-  margin: 8px 0;
-  font-size: 0.9rem;
-}
-
-details summary {
-  cursor: pointer;
-}
-
+/* Seznam nových úspěchů na výsledcích směny */
 .achList {
   margin: 6px 0 0;
   padding: 0;
@@ -198,10 +109,6 @@ details summary {
 .achList li {
   padding: 3px 0;
   border-bottom: 1px solid #333c46;
-}
-
-.achList li.locked {
-  color: #6b7580;
 }
 
 .achList small {

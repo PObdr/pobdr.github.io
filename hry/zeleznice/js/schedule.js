@@ -433,15 +433,15 @@ export class ScheduleGenerator {
   }
 }
 
-// Sestaví směnu: jízdní řád se vždy generuje podle denní doby (výchozí ranní směna začíná v čase
-// stanice). Výjimkou je tutoriál, který má pevně zadané dva vlaky.
+// Sestaví směnu: jízdní řád se vždy generuje podle denní doby a začíná v jejím čase. Výjimkou je
+// tutoriál, který má pevně zadané dva vlaky a vlastní čas.
 export function buildSession(station, options) {
   if (options.tutorial) {
     return { station: station, generator: null, until: 0 };
   }
 
   const part = DAYPARTS.find((d) => d.id === options.daypart) || DAYPARTS[0];
-  const startStr = part.start || station.start;
+  const startStr = part.start;
   const from = toMinutes(startStr) + 6;
   const to = from + (options.mode === 'endless' ? 45 : 42);
   const generator = new ScheduleGenerator(station, Date.now() % 2147483647);
