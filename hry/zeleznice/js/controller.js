@@ -182,6 +182,7 @@ export class Controller {
     calmRoad(this.game);
 
     // Zvolené náhodné počasí se během hry mění (weatherMode); ostatní volby zůstávají celý čas stejné.
+    // Statistiky směny (kinds, variants, maxFreightCars, lineHandled, seen) plní trackStats.
     const weatherMode = options.weather === 'random';
 
     this.session = {
@@ -194,7 +195,13 @@ export class Controller {
       tutorial: Boolean(options.tutorial),
       key: station.id + ':' + options.daypart + ':' + options.mode,
       startSec: parseTime(built.station.start),
-      ended: false
+      ended: false,
+      kinds: {},
+      variants: {},
+      maxFreightCars: 0,
+      lineHandled: 0,
+      seen: new Set(),
+      recordIndex: 0
     };
 
     this.tutorial = options.tutorial ? new Tutorial() : null;
@@ -249,8 +256,44 @@ export class Controller {
       penalty: g.penaltyTotal ? g.penaltyTotal() : trains.reduce((sum, t) => sum + t.penalty, 0),
       maxDelay: g.records.reduce((m, r) => Math.max(m, r.delay), 0),
       roadWait: g.roadWait,
-      elapsed: g.now - s.startSec
+      elapsed: g.now - s.startSec,
+      kinds: s.kinds,
+      variants: s.variants,
+      maxFreightCars: s.maxFreightCars,
+      lineHandled: s.lineHandled,
+      weathers: Array.from(s.seen)
     };
+  }
+
+  // Statistiky směny: každý nově odbavený vlak (záznam v g.records) se započítá podle druhu a soupravy;
+  // zaznamenává se i počasí, které bylo právě vidět.
+  trackStats() {
+    const g = this.game;
+    const s = this.session;
+
+    s.seen.add(this.activeWeather());
+
+    while (s.recordIndex < g.records.length) {
+      const record = g.records[s.recordIndex];
+      const train = g.trains.find((t) => t.no === record.no);
+
+      s.recordIndex += 1;
+
+      if (!train) {
+        continue;
+      }
+
+      s.kinds[train.kind] = (s.kinds[train.kind] || 0) + 1;
+      s.variants[train.variant] = (s.variants[train.variant] || 0) + 1;
+
+      if (train.kind === 'Nex') {
+        s.maxFreightCars = Math.max(s.maxFreightCars, train.cars);
+      }
+
+      if (train.line) {
+        s.lineHandled += 1;
+      }
+    }
   }
 
   finish() {
@@ -622,6 +665,7 @@ export class Controller {
       this.updateWeather();
       this.game.setWeather(this.activeWeather());
       this.advance(real);
+      this.trackStats();
       this.countCrossings();
       this.view.renderScene(this.game, this.ui);
       this.countdown.render(this.game);
