@@ -78,7 +78,7 @@ export function platformStop(side, row, len) {
 
 // Body od okraje mapy po začátek koleje (řetěz výhybek). Severní spojka vede přímo na začátek
 // jedné koleje (GEO.northRow), ostatní koleje ze severu dostupné nejsou. U druhé tratě vede příjezd
-// od okraje až ke křížení s hlavní kolejí.
+// od okraje až ke křížení s hlavní koleí.
 export function ladder(side, row) {
   if (isLineSide(side)) {
     return [
@@ -267,12 +267,13 @@ export function pathFrom(path, s) {
 }
 
 // Vjezdové návěstidlo strany: místo, odkud vede sloupek (base), a poloha lampy (lamp).
-// Severní návěstidlo stojí na spojce ve vzdálenosti SIG_S od jejího začátku, vlevo od ní.
-// Návěstidla druhé tratě stojí stejně daleko od okraje, lampa je vlevo (U) nebo vpravo (D).
+// Severní návěstidlo stojí na spojce ve vzdálenosti SIG_S od jejího začátku, vpravo od ní (dál od
+// západního přejezdu). Návěstidla druhé tratě stojí stejně daleko od okraje, lampa je vlevo (U) nebo
+// vpravo (D).
 export function entrySignal(side) {
   if (side === 'N' || isLineSide(side)) {
     const p = posAt(approachPath(side), SIG_S);
-    const shift = side === 'D' ? 26 : -26;
+    const shift = (side === 'D' || side === 'N') ? 26 : -26;
 
     return { base: { x: p.x, y: p.y }, lamp: { x: p.x + shift, y: p.y } };
   }
