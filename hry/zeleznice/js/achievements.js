@@ -78,9 +78,9 @@ export const ACHIEVEMENTS = [
   milestone(G[0], 'shifts25', 'calendarGrid', 'Stálý zaměstnanec', 'Dokonči celkem 25 směn.', shifts, 25, plain),
   milestone(G[0], 'shifts100', 'bricks', 'Sto směn', 'Dokonči celkem 100 směn.', shifts, 100, plain),
   milestone(G[0], 'perfect5', 'star', 'Pětkrát dokonale', 'Dokonči 5 směn s alespoň 95 % bodů.', perfect, 5, plain),
-  milestone(G[0], 'time1', 'hourglass', 'Hodina ve službě', 'Stráví celkem 1 hodinu herního času ve službě.', seconds, HOUR, hours),
-  milestone(G[0], 'time10', 'stopwatch', 'Deset hodin ve službě', 'Stráví celkem 10 hodin herního času ve službě.', seconds, 10 * HOUR, hours),
-  milestone(G[0], 'time50', 'dial', 'Padesát hodin ve službě', 'Stráví celkem 50 hodin herního času ve službě.', seconds, 50 * HOUR, hours),
+  milestone(G[0], 'time1', 'hourglass', 'Hodina ve službě', 'Strav celkem 1 hodinu herního času ve službě.', seconds, HOUR, hours),
+  milestone(G[0], 'time10', 'stopwatch', 'Deset hodin ve službě', 'Strav celkem 10 hodin herního času ve službě.', seconds, 10 * HOUR, hours),
+  milestone(G[0], 'time50', 'dial', 'Padesát hodin ve službě', 'Strav celkem 50 hodin herního času ve službě.', seconds, 50 * HOUR, hours),
 
   // Stanice a směny.
   {
@@ -203,7 +203,7 @@ export const ACHIEVEMENTS = [
     id: 'nightPerfect',
     group: G[2],
     icon: 'owl',
-    name: 'Bdělý noční hlídka',
+    name: 'Bdělá noční hlídka',
     desc: 'Dokonči noční směnu s alespoň 90 % bodů.',
     test: (c) => c.completed && c.daypart === 'night' && c.percent >= 0.9
   },
