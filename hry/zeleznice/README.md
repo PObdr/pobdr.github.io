@@ -10,13 +10,15 @@ Nová hra je průvodce o čtyřech krocích, ve kterých se vybírá kliknutím 
 režim a nakonec denní doba s počasím. Pokud má vybraná obtížnost jedinou stanici, krok se přeskočí. Pod
 průvodcem jsou tlačítka Zvuky, Úspěchy, Jak hrát a Tutoriál.
 
-- Směna: asi 40 minut herního času. Jízdní řád se vždy generuje podle denní doby a obtížnosti stanice;
-  výchozí ranní směna začíná v čase stanice (kolem 8:00).
+- Směna: asi 40 minut herního času. Jízdní řád se vždy generuje podle vybrané denní doby a obtížnosti
+  stanice.
 - Nekonečný provoz: jízdní řád se průběžně dogeneruje a odbavené vlaky se po čase odstraní, hra běží
-  do stisknutí Ukončit nebo do zablokování nádraží.
-- Denní doba: noc, ranní špička (svitání), dopoledne, odpolední špička, večer (soumrak). Určuje hustotu
-  provozu (v noci méně osobních a víc nákladních vlaků, ve špičce hustší křižování) i světlo. V noci jsou
-  rozsvícená světla vlaků, aut, návěstidel a závor a motorky nejezdí.
+  do stisknutí Ukončit nebo do zablokování nádraží. Výsledky ukazují místo maxima bodů počet odbavených
+  vlaků a odehranou dobu.
+- Denní doba: noc, ranní špička (svitání), dopoledne, odpolední špička, večer (soumrak), řazené podle
+  začátku; předvybraná je ranní špička. Určuje hustotu provozu (v noci méně osobních a víc nákladních
+  vlaků, ve špičce hustší křižování) i světlo. V noci jsou rozsvícená světla vlaků, aut, návěstidel
+  a závor a motorky nejezdí.
 - Počasí: jasno, déšť, sníh, mlha nebo náhodné. Je jen vizuální a dá se ve hře vypnout tlačítkem
   v záhlaví. Náhodné počasí se během hry mění po úsecích dlouhých 20 až 40 herních minut (z jasna
   nejčastěji déšť nebo sníh, po dešti často jasno; stejné počasí dvakrát po sobě nenastane), změna se
@@ -36,9 +38,8 @@ zastaví a po návratu na šířku se rozběhne.
 
 ## Stanice a obtížnost
 
-Obtížnost je u každé stanice zadaná ručně (pole `difficulty`: `easy`, `medium`, `hard`, `expert`). Pokud pole
-chybí, spočítá se ze složitosti rozložení (`complexity` v `js/menu.js`: koleje, přejezdy, severní větev, druhá
-trať a couvání). Hustotu provozu určuje profil stanice (`intensity` v `PROFILES` v `js/schedule.js`) tak, aby
+Obtížnost je u každé stanice zadaná ručně v poli `difficulty` (`easy`, `medium`, `hard`, `expert`) v
+`js/stations.js`. Hustotu provozu určuje profil stanice (`intensity` v `PROFILES` v `js/schedule.js`) tak, aby
 odpovídala obtížnosti: v ranní směně mají lehké stanice kolem 8 až 9 vlaků, střední 11 až 14 a těžké asi 15.
 
 | Obtížnost | Stanice | Popis |
@@ -63,9 +64,9 @@ couvá: po zastavení se otočí a vyjede zpět.
 
 ## Jízdní řády (generátor)
 
-Všechny jízdní řády generuje `js/schedule.js`; ručně psané řády stanic jsou zrušené (pole `trains` ve stanicích je
-prázdné, jedinou výjimkou je tutoriál). Generátor skládá události a hlídá, aby se vlaky nepotkaly na stejné
-koleji ani na stejném úseku tratě:
+Všechny jízdní řády generuje `js/schedule.js`; stanice nemají žádné ručně psané vlaky (jedinou výjimkou je
+tutoriál). Generátor skládá události a hlídá, aby se vlaky nepotkaly na stejné koleji ani na stejném
+úseku tratě:
 
 - dvojice osobních vlaků z obou stran, které se ve stanici křížují;
 - rychlíková dávka: expres (projíždí), Pendolino, rychlík a spěchaný vlak (zastavují);
@@ -102,11 +103,11 @@ soupravu podle druhu (viz níže).
 | `js/view.js` | Pohled: scéna (SVG), ovládací panel, pauza a výsledky |
 | `js/labels.js` | Značky kolejí na schématu |
 | `js/daylight.js` | Vrstva světla: tma, světla vlaků, aut, návěstidel a závor, maják sypače |
-| `js/weather.js` | Vrstva počasí: déšť, sníh, mlha (animace v `css/extras.css`), změny náhodného počasí |
+| `js/weather.js` | Vrstva počasí: déšť, sníh, mlha (animace mlhy v `css/extras.css`), změny náhodného počasí |
 | `js/audio.js` | Zvuky generované v prohlížeči (Web Audio) a jejich nastavení |
 | `js/sound-panel.js` | Panel zvuků v menu: dlaždice skupin zvuků |
 | `js/icons.js` | SVG ikony menu a úspěchů a mapky stanic |
-| `js/menu.js` | Průvodce začátkem hry, výpočet obtížnosti stanic |
+| `js/menu.js` | Průvodce začátkem hry |
 | `js/mobile.js` | Podpora mobilu: výsuvný panel, otočení telefonu, celá obrazovka |
 | `js/achievements.js` | Úspěchy, celkové statistiky a rekordy (ukládají se v prohlížeči) |
 | `js/tutorial.js` | Tutoriálová stanice (jediný pevný jízdní řád) a kroky průvodce |
@@ -213,12 +214,13 @@ Skupiny zvuků (přejezd, houkačka, píšťalka, tabule, počasí a jízda) se 
 
 ## Nová stanice
 
-1. Přidejte objekt do pole `STATIONS` v `js/stations.js` s prázdným polem `trains`. Koleje se zadávají
-   přes `row` (0 = průběžná, kladné hodnoty pod ní, záporné nad ní, řádky musí na sebe navázat). Přejezdy
-   jsou `W` a `E`. Stanice se severním vjezdem má `north: { rows: [-1] }`, stanice s druhou tratí `line: true`.
-   Obtížnost zadejte v poli `difficulty`. Pořadí stanic ve výběru je pořadí v poli.
+1. Přidejte objekt do pole `STATIONS` v `js/stations.js`. Koleje se zadávají přes `row` (0 = průběžná,
+   kladné hodnoty pod ní, záporné nad ní, řádky musí na sebe navázat). Přejezdy jsou `W` a `E`. Stanice
+   se severním vjezdem má `north: { rows: [-1] }`, stanice s druhou tratí `line: true`. Obtížnost
+   zadejte v poli `difficulty`; pořadí stanic ve výběru je pořadí v poli. Jízdní řád ani čas začátku
+   stanice nemá (čas dává denní doba).
 2. Přidejte profil stanice (hustota `intensity` a čísla vlaků) do `PROFILES` v `js/schedule.js`; hustotu
-   zvolte podle obtížnosti (viz výše). Generátor sam vyrobí vlaky ze západu a z východu, u stanice s druhou
+   zvolte podle obtížnosti (viz výše). Generátor sám vyrobí vlaky ze západu a z východu, u stanice s druhou
    tratí i vlaky druhé tratě a u stanice se severní větví vlaky ze severu a na sever, včetně couvajících.
 3. Přidejte úspěch za zvládnutí stanice (`station(...)` v `js/achievements.js`, id úspěchu je id stanice)
    a stanici zapište do příslušné skupiny v `TIERS`, aby se počítala do úspěchů za obtížnost
