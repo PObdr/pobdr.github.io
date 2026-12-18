@@ -205,8 +205,8 @@ export const STATIONS = [
   },
   {
     id: 'kutna-hora',
-    name: 'Kutná Hora hl. n.',
-    description: 'Inspirováno Kutnou Horou – 4 koleje bez přejezdu, couvání úvraťí na město a sever; vlaky ze severu a na sever jezdí jen přes kolej 4.',
+    name: 'Hora',
+    description: 'Inspirováno skutečnou stanicí – 4 koleje bez přejezdu, couvání úvraťí na město a sever; vlaky ze severu a na sever jezdí jen přes kolej 4.',
     start: '08:00',
     crossings: [],
     north: { rows: [-1] },
