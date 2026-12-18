@@ -24,37 +24,38 @@ function crossingOpen(s) {
 }
 
 // Kroky tutoriálu: každý má text a podmínku, kdy je splněn (podle stavu hry, ne podle pořadí kliknutí).
+// Texty tyká hráči, stejně jako menu.
 const STEPS = [
   {
-    text: 'Zleva se blíží vlak Os 9001. Kliknutím na tlačítko „Vjezd zleva“ (nebo na vjezdové návěstidlo vlevo) vyberte stranu vjezdu.',
+    text: 'Zleva se blíží vlak Os 9001. Kliknutím na tlačítko „Vjezd zleva“ (nebo na vjezdové návěstidlo vlevo) vyber stranu vjezdu.',
     done: (s) => s.ui.selectedSide === 'W' || Boolean(s.os.route) || RUNNING_STATES.includes(s.os.state)
   },
   {
-    text: 'Vyberte kolej 2 (tlačítko „Kolej 2“ nebo kliknutím na kolej). Postaví se cesta a vjezdové návěstidlo se rozsvítí zeleně.',
+    text: 'Vyber kolej 2 (tlačítko „Kolej 2“ nebo kliknutím na kolej). Postaví se cesta a vjezdové návěstidlo se rozsvítí zeleně.',
     done: (s) => Boolean(s.os.route) || RUNNING_STATES.includes(s.os.state)
   },
   {
-    text: 'Vlak jede na kolej 2. Počkejte, až zastaví u nástupiště.',
+    text: 'Vlak jede na kolej 2. Počkej, až zastaví u nástupiště.',
     done: (s) => ['stopped', 'departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjede nejdříve v čase uvedeném ve sloupci „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavřete tlačítkem „Přejezd V“. Závory se spustí po krátké výstraže.',
+    text: 'Vlak odjede nejdříve v čase uvedeném ve sloupci „Odj.“ v jízdním řádu. Jeho cesta vede přes přejezd, proto ho nejdřív zavři tlačítkem „Přejezd V“. Závory se spustí po krátké výstraže.',
     done: (s) => s.game.crossings.E.state === 'closed'
   },
   {
-    text: 'Postavte odjezdovou cestu tlačítkem „Odjezd z 2“. Vlak odjede, až nastane čas odjezdu a odjezdové návěstidlo svítí zeleně.',
+    text: 'Postav odjezdovou cestu tlačítkem „Odjezd z 2“. Vlak odjede, až nastane čas odjezdu a odjezdové návěstidlo svítí zeleně.',
     done: (s) => Boolean(s.os.route && s.os.route.mode === 'depart') || ['departing', 'done'].includes(s.os.state)
   },
   {
-    text: 'Vlak odjíždí. Když přejezd přejede, znovu ho otevřete, ať auta nečekají zbytečně.',
+    text: 'Vlak odjíždí. Když přejezd přejede, znovu ho otevři, ať auta nečekají zbytečně.',
     done: (s) => s.os.state === 'done' && crossingOpen(s)
   },
   {
-    text: 'Zprava přijede nákladní Nex 9002, který stanicí jen projíždí. Zavřete přejezd, zvolte „Vjezd zprava“ a kolej 1 (hlavní). Projíždějící vlak má jet po hlavní koleji.',
+    text: 'Zprava přijede nákladní Nex 9002, který stanicí jen projíždí. Zavři přejezd, zvol „Vjezd zprava“ a kolej 1 (hlavní). Projíždějící vlak má jet po hlavní koleji.',
     done: (s) => s.nex.state === 'done'
   },
   {
-    text: 'Hotovo! Tlačítkem „Ukončit“ se vrátíte do menu a můžete zahájit normální směnu.',
+    text: 'Hotovo! Tlačítkem „Ukončit“ se vrátíš do menu a můžeš zahájit normální směnu.',
     done: () => false
   }
 ];
