@@ -102,19 +102,69 @@
       </section>
 
       <section id="panelHelp" class="panel-section" hidden>
-        <ul>
-          <li>Vlaky přijíždějí po jednokolejné trati ze západu (Z) a východu (V), v některých stanicích i ze severu (S), a čekají před vjezdovým návěstidlem.</li>
-          <li>Vyber stranu vjezdu a kolej – postaví se cesta (výhybky, zámky, návěst Volno). Cestu lze postavit i předem. Na mobilu se kliká přímo do mapy: nejdřív na návěstidlo nebo vlak, potom na kolej.</li>
-          <li>Sloupec Směr ukazuje, odkud vlak přijede a kam pojede (Z, V, S, J); požadovaná kolej je zvýrazněná.</li>
-          <li>Před průjezdem vlaku zavři přejezd, jinak vlak před ním zastaví a zahouká.</li>
-          <li>Vlak odjede po postavení odjezdové cesty, nejdřív však v čase odjezdu; ve chvíli, kdy je připraven k odjezdu, zapíšká. Vlak, který odjíždí opačným koncem koleje, než přijel, couvá.</li>
-          <li>Ve stanici s druhou traťí vlaky po ní jen projedou přes křížení s hlavní koleí. Křížení smí v jednu chvíli obsadit jen jedna cesta.</li>
-          <li>Za vlak je 100 bodů, za zpoždění se odčítají. Zpoždění naskakuje na tabuli jízdního řádu. Odpočítává se i zbytečné čekání aut na přejezdu.</li>
-          <li>Denní doba určuje hustotu provozu i světlo: v noci jezdí méně osobních vlaků, ve špičce víc. Počasí (déšť, sníh, mlha) je jen vizuální a dá se ve hře vypnout tlačítkem v záhlaví.</li>
-          <li>Nekonečný provoz běží, dokud ho neukončíš tlačítkem Ukončit. Při pauze (tlačítko ⏸ nebo klávesa Esc) se zobrazí statistiky a nelze nic stavět.</li>
-          <li>Na mobilu hraj na šířku. Jízdní řád a hlášení se vysouvají tlačítkem Řád v záhlaví a zavřou se klepnutím do mapy. Při otočení na výšku se hra sáma zastaví.</li>
-          <li>Podle předpisu D1: na obsazenou kolej vjet nelze (čl. 353), projíždějící vlak má jít po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</li>
-        </ul>
+        <button id="helpTutorialBtn" type="button" class="primary helpTutorial"><span data-icon="play"></span>Spustit tutoriál</button>
+        <p class="helpLead">Tutoriál tě krok za krokem provede malým nádražím: bublina ti ukazuje, kam přesně kliknout.</p>
+
+        <div class="helpGrid">
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="signal"></span>
+            <h4>Vjezd</h4>
+            <p>Vlaky čekají před vjezdovým návěstidlem (Z, V, v některých stanicích i S). Klikni na návěstidlo nebo vlak a pak na kolej – postaví se cesta. Lze ji postavit i předem.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="train"></span>
+            <h4>Odjezd</h4>
+            <p>Postav odjezdovou cestu; vlak odjede nejdřív v čase odjezdu. Když je připraven, zapíšká. Vlak, který odjíždí opačným koncem koleje, než přijel, couvá.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="crossing"></span>
+            <h4>Přejezd</h4>
+            <p>Zavři ho kliknutím na silnici, když se vlak rozjede nebo blíží. Jinak před ním zastaví a zahouká. Po průjezdu ho znovu otevři, ať auta nečekají zbytečně.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="board"></span>
+            <h4>Jízdní řád</h4>
+            <p>Ukazuje, odkud vlak přijede a kam pojede (Z, V, S, J), požadovanou kolej a zpoždění, které na tabuli postupně naskakuje.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="star"></span>
+            <h4>Body</h4>
+            <p>Za vlak je 100 bodů, za zpoždění a pokuty se odpočítává. Odpočítá se i zbytečné čekání aut na přejezdu.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="rails"></span>
+            <h4>Druhá trať</h4>
+            <p>Vlaky druhé tratě jen projedou přes křížení s hlavní koleí. Křížení smí v jednu chvíli obsadit jen jedna cesta.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="sun"></span>
+            <h4>Denní doba a počasí</h4>
+            <p>Denní doba určuje hustotu provozu a světlo. Počasí (déšť, sníh, mlha) je jen vizuální a dá se vypnout tlačítkem v záhlaví.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="infinity"></span>
+            <h4>Nekonečný provoz</h4>
+            <p>Běží, dokud ho neukončíš tlačítkem Ukončit. Pauza (⏸ nebo Esc) ukazuje statistiky a nic se v ní stavět nedá.</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="shield"></span>
+            <h4>Předpis D1</h4>
+            <p>Na obsazenou kolej vjet nelze (čl. 353). Projíždějící vlak má jít po hlavní koleji a nesmí ohrozit cestující na sousední koleji (čl. 372).</p>
+          </article>
+          <article class="helpCard">
+            <span class="helpIcon" data-icon="map"></span>
+            <h4>Mobil</h4>
+            <p>Hraj na šířku. Kliká se přímo do mapy, jízdní řád a hlášení se vysouvají tlačítkem Řád. Při otočení na výšku se hra sáma zastaví.</p>
+          </article>
+        </div>
+
+        <h3>Barvy ve hře</h3>
+        <div class="legend">
+          <span><i class="dot green"></i>zelená – volno, cesta postavena</span>
+          <span><i class="dot red"></i>červená – stůj</span>
+          <span><i class="dot yellow"></i>žlutá – zamčený úsek tratě</span>
+          <span><i class="dot blue"></i>modrá čárkovaná – požadovaná kolej</span>
+        </div>
       </section>
 
       <div class="wizardNav">
