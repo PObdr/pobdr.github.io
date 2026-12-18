@@ -4,12 +4,25 @@ const STATION_PERCENT = 0.6;
 const RUSH_PARTS = ['rush-am', 'rush-pm'];
 const ALL_KINDS = ['Os', 'Sp', 'R', 'Ex', 'SC', 'Nex'];
 const ALL_WEATHER = ['clear', 'rain', 'snow', 'fog'];
+const NETWORK_STATIONS = ['lipova', 'stredov', 'uzlov'];
+const ALL_STATIONS = ['lipova', 'stredov', 'uzlov', 'brodec', 'kutna-hora', 'krizov'];
+const PERFECT_PERCENT = 0.95;
+const HOUR = 3600;
+
+// Skupiny v seznamu úspěchů (pořadí zobrazení).
+const GROUPS = ['Dlouhodobé', 'Stanice a směny', 'Počasí a denní doba', 'Vlaky a silnice', 'Nekonečný provoz'];
+
+// Celkové počty napříč hrami (ukládá se průběžně): handled (odbavené vlaky), seconds (herní čas ve
+// službě), crossed (vlaky přes přejezd), shifts (dokončené směny), perfect (směny s 95 % bodů a víc),
+// line (vlaky druhé tratě) a kinds (počty podle druhu vlaku).
+function emptyTotals() {
+  return { handled: 0, seconds: 0, crossed: 0, shifts: 0, perfect: 0, line: 0, kinds: {} };
+}
 
 // Kontext hodnocení (viz controller.js): stationId, daypart, mode, completed, score, percent, handled,
-// crossed, hasCrossings, penalty, maxDelay, roadWait, elapsed, a statistiky směny: kinds (počet
-// odbavených vlaků podle druhu), variants (podle soupravy), maxFreightCars (nejdelší nákladní vlak),
-// lineHandled (vlaky druhé tratě) a weathers (počasí, které během hry byla vidět).
-// Každý úspěch má vlastní ikonu (icon); zamčený se ukazuje šedě a s zámkem.
+// crossed, hasCrossings, penalty, maxDelay, roadWait, elapsed, kinds (počet odbavených vlaků podle
+// druhu v této hře), variants, maxFreightCars, lineHandled, weathers a total (celkové počty napříč
+// hrami; doplňuje evaluate).
 function stationMastered(id) {
   return (c) => c.completed && c.stationId === id && c.percent >= STATION_PERCENT;
 }
@@ -18,23 +31,64 @@ function count(map, key) {
   return (map && map[key]) || 0;
 }
 
+// Postup k následujícím dlouhodobým úspěchům: metric(total) vrací aktuální hodnotu a unit udává,
+// jak se hodnota v úspěchu zobrazí.
+function milestone(group, id, icon, name, desc, metric, target, format) {
+  return {
+    id: id,
+    group: group,
+    icon: icon,
+    name: name,
+    desc: desc,
+    test: (c) => metric(c.total) >= target,
+    progress: (total) => ({ value: metric(total), max: target, text: format(metric(total), target) })
+  };
+}
+
+function plain(value, max) {
+  return Math.min(value, max) + ' / ' + max;
+}
+
+function hours(value, max) {
+  return (Math.min(value, max * HOUR) / HOUR).toFixed(1).replace('.', ',') + ' / ' + max + ' h';
+}
+
+const G = GROUPS;
+const handled = (t) => t.handled;
+const shifts = (t) => t.shifts;
+const seconds = (t) => t.seconds;
+const perfect = (t) => t.perfect;
+const crossed = (t) => t.crossed;
+const lineTotal = (t) => t.line;
+const kindTotal = (kind) => (t) => count(t.kinds, kind);
+
 export const ACHIEVEMENTS = [
+  // Dlouhodobé: počítají se napříč hrami.
+  milestone(G[0], 'trains100', '🎫', 'Učeň výpravcího', 'Odbav celkem 100 vlaků (napříč hrami).', handled, 100, plain),
+  milestone(G[0], 'trains200', '🚦', 'Výpravcí', 'Odbav celkem 200 vlaků.', handled, 200, plain),
+  milestone(G[0], 'trains500', '🎖️', 'Starší výpravcí', 'Odbav celkem 500 vlaků.', handled, 500, plain),
+  milestone(G[0], 'trains1000', '🏛️', 'Přednosta stanice', 'Odbav celkem 1000 vlaků.', handled, 1000, plain),
+  milestone(G[0], 'trains5000', '🌟', 'Generální ředitel', 'Odbav celkem 5000 vlaků.', handled, 5000, plain),
+  milestone(G[0], 'shifts5', '📅', 'Pravidelná docházka', 'Dokonči celkem 5 směn.', shifts, 5, plain),
+  milestone(G[0], 'shifts25', '🗓️', 'Stálý zaměstnanec', 'Dokonči celkem 25 směn.', shifts, 25, plain),
+  milestone(G[0], 'shifts100', '🧱', 'Sto směn', 'Dokonči celkem 100 směn.', shifts, 100, plain),
+  milestone(G[0], 'perfect5', '⭐', 'Pětkrát dokonale', 'Dokonči 5 směn s alespoň 95 % bodů.', perfect, 5, plain),
+  milestone(G[0], 'time1', '⏳', 'Hodina ve službě', 'Stráví celkem 1 hodinu herního času ve službě.', seconds, HOUR, hours),
+  milestone(G[0], 'time10', '⌛', 'Deset hodin ve službě', 'Stráví celkem 10 hodin herního času ve službě.', seconds, 10 * HOUR, hours),
+  milestone(G[0], 'time50', '🕰️', 'Padesát hodin ve službě', 'Stráví celkem 50 hodin herního času ve službě.', seconds, 50 * HOUR, hours),
+
+  // Stanice a směny.
   {
     id: 'first',
+    group: G[1],
     icon: '🚉',
     name: 'První směna',
     desc: 'Dokonči jakoukoli směnu.',
     test: (c) => c.completed
   },
   {
-    id: 'crossing',
-    icon: '🚧',
-    name: 'Přes přejezd',
-    desc: 'Odbav první vlak přes přejezd.',
-    test: (c) => c.crossed >= 1
-  },
-  {
     id: 'lipova',
+    group: G[1],
     icon: '🌳',
     name: 'Lipová zvládnuta',
     desc: 'Dokonči směnu v Lipové s alespoň 60 % bodů.',
@@ -42,6 +96,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'stredov',
+    group: G[1],
     icon: '🏘️',
     name: 'Středov zvládnut',
     desc: 'Dokonči směnu ve Středově s alespoň 60 % bodů.',
@@ -49,6 +104,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'uzlov',
+    group: G[1],
     icon: '🔀',
     name: 'Uzlov zvládnut',
     desc: 'Dokonči směnu v Uzlově s alespoň 60 % bodů.',
@@ -56,6 +112,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'brodec',
+    group: G[1],
     icon: '🌊',
     name: 'Brodec zvládnut',
     desc: 'Dokonči směnu v Brodci s alespoň 60 % bodů.',
@@ -63,6 +120,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'kutna-hora',
+    group: G[1],
     icon: '⛪',
     name: 'Kutná Hora zvládnuta',
     desc: 'Dokonči směnu v Kutné Hoře hl. n. s alespoň 60 % bodů.',
@@ -70,6 +128,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'krizov',
+    group: G[1],
     icon: '✖️',
     name: 'Křížov zvládnut',
     desc: 'Dokonči směnu v Křížově s alespoň 60 % bodů.',
@@ -77,20 +136,33 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'network',
+    group: G[1],
     icon: '🗺️',
     name: 'Dispečer sítě',
     desc: 'Zvládni Lipovou, Středov i Uzlov.',
-    test: (c, has) => has('lipova') && has('stredov') && has('uzlov')
+    test: (c, has) => NETWORK_STATIONS.every(has),
+    progress: (t, has) => {
+      const value = NETWORK_STATIONS.filter(has).length;
+
+      return { value: value, max: NETWORK_STATIONS.length, text: plain(value, NETWORK_STATIONS.length) };
+    }
   },
   {
     id: 'master',
+    group: G[1],
     icon: '👑',
     name: 'Mistr dispečer',
     desc: 'Zvládni všech šest stanic.',
-    test: (c, has) => ['lipova', 'stredov', 'uzlov', 'brodec', 'kutna-hora', 'krizov'].every(has)
+    test: (c, has) => ALL_STATIONS.every(has),
+    progress: (t, has) => {
+      const value = ALL_STATIONS.filter(has).length;
+
+      return { value: value, max: ALL_STATIONS.length, text: plain(value, ALL_STATIONS.length) };
+    }
   },
   {
     id: 'clean',
+    group: G[1],
     icon: '✨',
     name: 'Čistý štít',
     desc: 'Dokonči směnu bez jediné pokuty podle D1 (alespoň 5 vlaků).',
@@ -98,27 +170,25 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'punctual',
+    group: G[1],
     icon: '⏱️',
     name: 'Podle jízdního řádu',
     desc: 'Dokonči směnu bez vlaku se zpožděním přes minutu.',
     test: (c) => c.completed && c.maxDelay <= 60 && c.handled >= 5
   },
   {
-    id: 'roads',
-    icon: '🚗',
-    name: 'Plynulá silnice',
-    desc: 'Dokonči směnu na stanici s přejezdem se zbytečným čekáním aut do 2 auto-minut.',
-    test: (c) => c.completed && c.hasCrossings && c.roadWait <= 120
+    id: 'perfect',
+    group: G[1],
+    icon: '💯',
+    name: 'Dokonalá směna',
+    desc: 'Dokonči směnu s alespoň 95 % bodů.',
+    test: (c) => c.completed && c.percent >= PERFECT_PERCENT
   },
-  {
-    id: 'roadsFriendly',
-    icon: '👍',
-    name: 'Auta děkují',
-    desc: 'Dokonči směnu na stanici s přejezdem se zbytečným čekáním aut do půl minuty (alespoň 5 vlaků).',
-    test: (c) => c.completed && c.hasCrossings && c.roadWait <= 30 && c.handled >= 5
-  },
+
+  // Počasí a denní doba.
   {
     id: 'night',
+    group: G[2],
     icon: '🌙',
     name: 'Noční směnář',
     desc: 'Dokonči noční směnu s alespoň 50 % bodů.',
@@ -126,6 +196,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'nightPerfect',
+    group: G[2],
     icon: '🦉',
     name: 'Bdělý noční hlídka',
     desc: 'Dokonči noční směnu s alespoň 90 % bodů.',
@@ -133,20 +204,15 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'rush',
+    group: G[2],
     icon: '⏰',
     name: 'Ve špičce',
     desc: 'Dokonči ranní nebo odpolední špičku s alespoň 50 % bodů.',
     test: (c) => c.completed && RUSH_PARTS.includes(c.daypart) && c.percent >= 0.5
   },
   {
-    id: 'perfect',
-    icon: '💯',
-    name: 'Dokonalá směna',
-    desc: 'Dokonči směnu s alespoň 95 % bodů.',
-    test: (c) => c.completed && c.percent >= 0.95
-  },
-  {
     id: 'rainShift',
+    group: G[2],
     icon: '☔',
     name: 'Pod deštníkem',
     desc: 'Dokonči směnu, během které pršelo, s alespoň 50 % bodů.',
@@ -154,6 +220,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'snowShift',
+    group: G[2],
     icon: '❄️',
     name: 'Sněžná kalamita',
     desc: 'Dokonči směnu, během které sněžilo, s alespoň 50 % bodů.',
@@ -161,6 +228,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'fogShift',
+    group: G[2],
     icon: '🌫️',
     name: 'Ve vatě',
     desc: 'Dokonči směnu, během které byla mlha, s alespoň 50 % bodů.',
@@ -168,20 +236,52 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'allWeather',
+    group: G[2],
     icon: '🌈',
     name: 'Veškeré počasí',
     desc: 'Zažij v jedné hře jasno, déšť, sníh i mlhu (zvol náhodné počasí).',
     test: (c) => ALL_WEATHER.every((w) => c.weathers.includes(w))
   },
+
+  // Vlaky a silnice.
+  {
+    id: 'crossing',
+    group: G[3],
+    icon: '🚧',
+    name: 'Přes přejezd',
+    desc: 'Odbav první vlak přes přejezd.',
+    test: (c) => c.crossed >= 1
+  },
+  {
+    id: 'roads',
+    group: G[3],
+    icon: '🚗',
+    name: 'Plynulá silnice',
+    desc: 'Dokonči směnu na stanici s přejezdem se zbytečným čekáním aut do 2 auto-minut.',
+    test: (c) => c.completed && c.hasCrossings && c.roadWait <= 120
+  },
+  {
+    id: 'roadsFriendly',
+    group: G[3],
+    icon: '👍',
+    name: 'Auta děkují',
+    desc: 'Dokonči směnu na stanici s přejezdem se zbytečným čekáním aut do půl minuty (alespoň 5 vlaků).',
+    test: (c) => c.completed && c.hasCrossings && c.roadWait <= 30 && c.handled >= 5
+  },
+  milestone(G[3], 'crossed100', '🚸', 'Ochránce přejezdů', 'Odbav celkem 100 vlaků přes přejezd.', crossed, 100, plain),
+  milestone(G[3], 'crossed500', '🛑', 'Strážce přejezdů', 'Odbav celkem 500 vlaků přes přejezd.', crossed, 500, plain),
   {
     id: 'pendolino',
+    group: G[3],
     icon: '🚄',
     name: 'Pendolino na trati',
     desc: 'Odbav Pendolino SC.',
     test: (c) => count(c.kinds, 'SC') >= 1
   },
+  milestone(G[3], 'pendolino10', '🚅', 'Linka Pendolino', 'Odbav celkem 10 Pendolin.', kindTotal('SC'), 10, plain),
   {
     id: 'sukafon',
+    group: G[3],
     icon: '🚌',
     name: 'Šukafon',
     desc: 'Odbav šukafon, krátký motorový vůz řady 810.',
@@ -189,6 +289,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'longFreight',
+    group: G[3],
     icon: '🚂',
     name: 'Nekonečný nákladnák',
     desc: 'Odbav nákladní vlak se 14 vagony.',
@@ -196,13 +297,16 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'freight10',
+    group: G[3],
     icon: '📦',
     name: 'Nákladní doprava',
-    desc: 'Odbav 10 nákladních vlaků.',
+    desc: 'Odbav 10 nákladních vlaků v jedné hře.',
     test: (c) => count(c.kinds, 'Nex') >= 10
   },
+  milestone(G[3], 'freight100', '🚛', 'Nákladní magnát', 'Odbav celkem 100 nákladních vlaků.', kindTotal('Nex'), 100, plain),
   {
     id: 'collector',
+    group: G[3],
     icon: '🧳',
     name: 'Sběratel vlaků',
     desc: 'Odbav během jedné hry vlak každého druhu: Os, Sp, R, Ex, SC i Nex.',
@@ -210,13 +314,18 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'line5',
+    group: G[3],
     icon: '🔁',
     name: 'Dvě tratě',
     desc: 'Odbav 5 vlaků druhé tratě přes křížení (Křížov).',
     test: (c) => c.lineHandled >= 5
   },
+  milestone(G[3], 'line50', '🛤️', 'Pán křižovatky', 'Odbav celkem 50 vlaků druhé tratě.', lineTotal, 50, plain),
+
+  // Nekonečný provoz.
   {
     id: 'fifty',
+    group: G[4],
     icon: '🎯',
     name: 'Půlstovka',
     desc: 'Odbav 50 vlaků v nekonečném provozu.',
@@ -224,6 +333,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'hundred',
+    group: G[4],
     icon: '🏅',
     name: 'Stovka',
     desc: 'Odbav 100 vlaků v nekonečném provozu.',
@@ -231,6 +341,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'cleanMarathon',
+    group: G[4],
     icon: '🧼',
     name: 'Čistý maraton',
     desc: 'Odbav 20 vlaků v nekonečném provozu bez jediné pokuty podle D1.',
@@ -238,6 +349,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'marathon',
+    group: G[4],
     icon: '🏃',
     name: 'Maraton',
     desc: 'Vydrž 2 hodiny herního času v nekonečném provozu.',
@@ -245,17 +357,13 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'marathon4',
+    group: G[4],
     icon: '🕓',
     name: 'Dlouhá směna',
     desc: 'Vydrž 4 hodiny herního času v nekonečném provozu.',
     test: (c) => c.mode === 'endless' && c.elapsed >= 14400
   }
 ];
-
-// Zamčená ikona: šedá a průhledná, nad ní malý zámek.
-const LOCKED_ICON = '<span style="position:relative;display:inline-block">' +
-  '<span style="filter:grayscale(1);opacity:0.35">{icon}</span>' +
-  '<span style="position:absolute;right:-6px;bottom:-4px;font-size:0.65em">🔒</span></span>';
 
 function showToast(achievement) {
   const box = document.getElementById('toasts');
@@ -272,21 +380,48 @@ function showToast(achievement) {
   setTimeout(() => toast.remove(), 6000);
 }
 
-// Úspěchy a rekordy; ukládají se v prohlížeči (localStorage).
+// Dlaždice úspěchu: ikona, název a popis; zamčený je šedý se zámkem. Je-li u úspěchu postup, pod
+// popisem je ukazatel a hodnota (splněný má plný zelený).
+function tileHtml(a, unlocked, progress) {
+  const iconHtml = unlocked ? a.icon : '<span style="position:relative;display:inline-block">' +
+    '<span style="filter:grayscale(1);opacity:0.35">' + a.icon + '</span>' +
+    '<span style="position:absolute;right:-8px;bottom:-4px;font-size:0.55em">🔒</span></span>';
+  let bar = '';
+
+  if (progress) {
+    const share = unlocked ? 100 : Math.min(100, Math.round(progress.value / progress.max * 100));
+    const color = unlocked ? '#3ddc84' : '#4aa3ff';
+    const label = unlocked ? 'splněno' : progress.text;
+
+    bar = '<span style="display:block;width:100%;height:6px;margin-top:8px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,0.15)">' +
+      '<span style="display:block;height:100%;width:' + share + '%;background:' + color + '"></span></span>' +
+      '<small style="margin-top:3px">' + label + '</small>';
+  }
+
+  return '<div class="tile achTile' + (unlocked ? '' : ' locked') + '" style="cursor:default' + (unlocked ? '' : ';opacity:0.8') + '">' +
+    '<span class="tileIcon" style="font-size:32px;line-height:44px">' + iconHtml + '</span>' +
+    '<strong>' + a.name + '</strong><small>' + a.desc + '</small>' + bar + '</div>';
+}
+
+// Úspěchy a rekordy; ukládají se v prohlížeči (localStorage), včetně celkových počtů napříč hrami.
 export class Achievements {
   constructor() {
     this.data = this.load();
     this.onUnlock = null;
+    this.committed = null;
   }
 
   load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
+      const totals = Object.assign(emptyTotals(), parsed.totals);
 
-      return { unlocked: parsed.unlocked || {}, best: parsed.best || {} };
+      totals.kinds = Object.assign({}, parsed.totals && parsed.totals.kinds);
+
+      return { unlocked: parsed.unlocked || {}, best: parsed.best || {}, totals: totals };
     } catch (error) {
-      return { unlocked: {}, best: {} };
+      return { unlocked: {}, best: {}, totals: emptyTotals() };
     }
   }
 
@@ -302,9 +437,55 @@ export class Achievements {
     return Boolean(this.data.unlocked[id]);
   }
 
+  // Začátek nové hry: statistiky hry se počítají znovu od nuly.
+  beginSession() {
+    this.committed = { handled: 0, elapsed: 0, crossed: 0, line: 0, kinds: {} };
+  }
+
+  // Přičte do celkových počtů přírůstek statistik hry od poslední synchronizace (ctx = kontext hodnocení).
+  sync(ctx) {
+    const done = this.committed || (this.committed = { handled: 0, elapsed: 0, crossed: 0, line: 0, kinds: {} });
+    const t = this.data.totals;
+
+    t.handled += ctx.handled - done.handled;
+    t.seconds += Math.max(0, ctx.elapsed - done.elapsed);
+    t.crossed += ctx.crossed - done.crossed;
+    t.line += ctx.lineHandled - done.line;
+
+    Object.keys(ctx.kinds).forEach((kind) => {
+      t.kinds[kind] = count(t.kinds, kind) + ctx.kinds[kind] - count(done.kinds, kind);
+    });
+
+    this.committed = {
+      handled: ctx.handled,
+      elapsed: Math.max(done.elapsed, ctx.elapsed),
+      crossed: ctx.crossed,
+      line: ctx.lineHandled,
+      kinds: Object.assign({}, ctx.kinds)
+    };
+    this.save();
+  }
+
+  // Konec směny: počítá se dokončená a dokonalá směna.
+  finishShift(ctx) {
+    this.sync(ctx);
+
+    if (ctx.completed) {
+      this.data.totals.shifts += 1;
+
+      if (ctx.percent >= PERFECT_PERCENT) {
+        this.data.totals.perfect += 1;
+      }
+
+      this.save();
+    }
+  }
+
   evaluate(context) {
     const fresh = [];
     const has = (id) => this.isUnlocked(id);
+
+    context.total = this.data.totals;
 
     ACHIEVEMENTS.forEach((a) => {
       if (!has(a.id) && a.test(context, has)) {
@@ -337,14 +518,17 @@ export class Achievements {
     return { best: isNew ? score : previous, isNew: isNew && previous !== undefined };
   }
 
+  // Seznam úspěchů jako dlaždice rozdělené do skupin (listEl může být jakýkoli prvek).
   renderList(listEl, countEl) {
-    const done = ACHIEVEMENTS.filter((a) => this.isUnlocked(a.id)).length;
+    const has = (id) => this.isUnlocked(id);
+    const done = ACHIEVEMENTS.filter((a) => has(a.id)).length;
 
-    listEl.innerHTML = ACHIEVEMENTS.map((a) => {
-      const unlocked = this.isUnlocked(a.id);
-      const icon = unlocked ? a.icon : LOCKED_ICON.replace('{icon}', a.icon);
+    listEl.innerHTML = GROUPS.map((group) => {
+      const tiles = ACHIEVEMENTS.filter((a) => a.group === group).map((a) => {
+        return tileHtml(a, has(a.id), a.progress ? a.progress(this.data.totals, has) : null);
+      }).join('');
 
-      return '<li' + (unlocked ? '' : ' class="locked"') + '>' + icon + ' ' + a.name + '<small>' + a.desc + '</small></li>';
+      return '<h3 class="groupTitle">' + group + '</h3><div class="tiles small">' + tiles + '</div>';
     }).join('');
 
     countEl.textContent = done + '/' + ACHIEVEMENTS.length;
