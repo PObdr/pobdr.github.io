@@ -105,6 +105,11 @@ export class Menu {
       }
     });
 
+    // Tlačítko tutoriálu v nápovědě spustí stejný tutoriál jako tlačítko v ikonové liště (obsluhuje řadič).
+    document.getElementById('helpTutorialBtn').addEventListener('click', () => {
+      document.getElementById('tutorialBtn').click();
+    });
+
     this.back.addEventListener('click', () => {
       if (this.state.panel) {
         this.openPanel(null);
