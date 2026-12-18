@@ -12,7 +12,7 @@ import {
 } from './geometry.js';
 import { stationLayout } from './layout.js';
 import { ROAD_SNOW } from './model.js';
-import { fmtTime } from './time.js';
+import { fmtTime, parseTime } from './time.js';
 import { drawVehicle } from './vehicles.js';
 import { carMarkup } from './rolling-stock.js';
 import { TimetableBoard } from './board.js';
@@ -46,7 +46,7 @@ const ENTRY_LABELS = {
   D: 'Druhá trať z jihu (J)'
 };
 
-// Zpráva na výsledcích, když hra skončila předčasně.
+// Zpráva na výsledcích, když hra skončila předasítně.
 const GAME_OVER_TEXT = {
   gridlock: 'Konec hry: nádraží se zablokovalo, žádný vlak se už nemohl pohnout.'
 };
@@ -184,6 +184,11 @@ function roadWaitLine(game) {
   return '<p>Čekání aut na přejezdech: ' + total + ' auto-minut, z toho zbytečné: ' + needless + ' (odpočítává se z bodů).</p>';
 }
 
+// Pokuty podle D1 celkem; v nekonečném provozu včetně již odstraněných vlaků.
+function penaltyTotal(game) {
+  return game.penaltyTotal ? game.penaltyTotal() : game.trains.reduce((sum, t) => sum + t.penalty, 0);
+}
+
 // Pohled: vykresluje stav modelu do SVG a ovládacího panelu.
 export class View {
   constructor() {
@@ -197,12 +202,19 @@ export class View {
     byId('overlay').classList.toggle('hidden', !visible);
   }
 
+  // Směna ukazuje body z možných (vlaků × 100). Nekonečný provoz nemá pevný počet vlaků (odbavené se
+  // odstraňují), proto místo toho ukazuje počet odbavených vlaků a odehranou dobu.
   showResults(game) {
     const over = game.gameOver ? '<p style="color:#ff8a80"><strong>' + GAME_OVER_TEXT[game.gameOver] + '</strong></p>' : '';
+    const score = '<strong>' + game.totalScore() + '</strong>';
+    const minutes = Math.floor((game.now - parseTime(game.st.start)) / 60);
+    const summary = game.endless
+      ? 'Celkem bodů: ' + score + ' (odbaveno ' + game.records.length + ' vlaků za ' + minutes + ' min)'
+      : 'Celkem bodů: ' + score + ' (z ' + game.trains.length * 100 + ')';
 
     byId('resultsBody').innerHTML =
       over +
-      '<p>Celkem bodů: <strong>' + game.totalScore() + '</strong> (z ' + game.trains.length * 100 + ')</p>' +
+      '<p>' + summary + '</p>' +
       roadWaitLine(game) +
       recordsTable(game);
 
@@ -217,7 +229,7 @@ export class View {
   // počet vlaků neuvádí vzhledem k celku.
   showPause(game, endless) {
     const total = endless ? '' : ' z ' + game.trains.length;
-    const penalties = game.trains.reduce((sum, t) => sum + t.penalty, 0);
+    const penalties = penaltyTotal(game);
     const penaltyLine = penalties ? '<p>Pokuty podle D1: ' + penalties + ' b.</p>' : '';
 
     byId('pauseBody').innerHTML =
