@@ -63,6 +63,7 @@ const parLabel = document.getElementById("par-label");
 let progress = loadProgress();
 let levelNumber = progress.level;
 let currentLevel = null;
+let cellSize = 56;
 let width = 0;
 let height = 0;
 let walls = new Set();
@@ -85,13 +86,14 @@ let solutionTextEl = null;
 function loadProgress() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && typeof saved.level === "number" && saved.results) {
+    if (saved && saved.results && /^\d+$/.test(String(saved.level))) {
+      saved.level = String(saved.level);
       return saved;
     }
   } catch (error) {
     // Poškozená data ignorujeme.
   }
-  return { level: 1, results: {}, skipped: 0 };
+  return { level: "1", results: {}, skipped: 0 };
 }
 
 function saveProgress() {
@@ -104,6 +106,50 @@ function saveProgress() {
 
 function key(row, col) {
   return row + "," + col;
+}
+
+function incrementDecimal(value) {
+  const digits = value.split("");
+  let index = digits.length - 1;
+
+  while (index >= 0) {
+    if (digits[index] === "9") {
+      digits[index] = "0";
+      index--;
+    } else {
+      digits[index] = String(Number(digits[index]) + 1);
+      return digits.join("");
+    }
+  }
+
+  return "1" + digits.join("");
+}
+
+function decrementDecimal(value) {
+  const digits = value.split("");
+  let index = digits.length - 1;
+
+  while (digits[index] === "0") {
+    digits[index] = "9";
+    index--;
+  }
+
+  digits[index] = String(Number(digits[index]) - 1);
+  return digits.join("").replace(/^0+(?=\d)/, "");
+}
+
+function compareDecimal(a, b) {
+  if (a.length !== b.length) {
+    return a.length < b.length ? -1 : 1;
+  }
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+}
+
+function maxDecimal(a, b) {
+  return compareDecimal(a, b) >= 0 ? a : b;
 }
 
 function loadLevel(number) {
@@ -143,8 +189,14 @@ function fitCellSize() {
   const area = boardEl.parentElement;
   const sizeByWidth = Math.floor(area.clientWidth / width);
   const sizeByHeight = Math.floor(area.clientHeight / height);
-  const size = Math.max(20, Math.min(64, sizeByWidth, sizeByHeight));
-  document.documentElement.style.setProperty("--cell", size + "px");
+  cellSize = Math.max(20, Math.min(64, sizeByWidth, sizeByHeight));
+  document.documentElement.style.setProperty("--cell", cellSize + "px");
+
+  stones.forEach(function (stone) {
+    if (stone.el) {
+      placeStone(stone, 0);
+    }
+  });
 }
 
 function buildBoard() {
@@ -186,10 +238,10 @@ function buildBoard() {
 }
 
 function placeStone(stone, distance) {
-  const duration = distance ? 0.08 + 0.05 * distance : 0;
+  const duration = distance ? 0.16 + 0.06 * distance : 0;
   stone.el.style.transitionDuration = duration + "s";
   stone.el.style.transform =
-    "translate(calc(" + stone.col + " * var(--cell)), calc(" + stone.row + " * var(--cell)))";
+    "translate3d(" + (stone.col * cellSize) + "px, " + (stone.row * cellSize) + "px, 0)";
 }
 
 function isFree(row, col, occupied) {
@@ -413,14 +465,14 @@ function commitResult() {
   if (previous === undefined || pendingDifference < previous) {
     progress.results[levelNumber] = pendingDifference;
   }
-  progress.level = Math.max(progress.level, levelNumber + 1);
+  progress.level = maxDecimal(progress.level, incrementDecimal(levelNumber));
   pendingDifference = null;
   saveProgress();
 }
 
 function goNext() {
   commitResult();
-  loadLevel(levelNumber + 1);
+  loadLevel(incrementDecimal(levelNumber));
 }
 
 function retryLevel() {
@@ -450,10 +502,10 @@ function skipLevel() {
     if (progress.results[levelNumber] === undefined) {
       progress.skipped++;
     }
-    progress.level = Math.max(progress.level, levelNumber + 1);
+    progress.level = maxDecimal(progress.level, incrementDecimal(levelNumber));
     saveProgress();
   }
-  loadLevel(levelNumber + 1);
+  loadLevel(incrementDecimal(levelNumber));
 }
 
 function stopSolution() {
@@ -496,12 +548,18 @@ function makeIconButton(title, icon, handler) {
   return button;
 }
 
-function goToLevel(number) {
-  if (!isFinite(number) || number < 1) {
+function goToLevel(text) {
+  const trimmed = String(text).trim();
+
+  if (!/^\d+$/.test(trimmed)) {
     return;
   }
 
-  loadLevel(Math.min(Math.floor(number), 999999));
+  const levelId = trimmed.replace(/^0+(?=\d)/, "");
+
+  if (levelId !== "0") {
+    loadLevel(levelId);
+  }
 }
 
 function updateSecretPanel() {
@@ -523,14 +581,14 @@ function buildSecretPanel() {
   secretPanel.className = "secret-panel";
 
   levelInput = document.createElement("input");
-  levelInput.type = "number";
-  levelInput.min = "1";
-  levelInput.step = "1";
+  levelInput.type = "text";
   levelInput.inputMode = "numeric";
+  levelInput.pattern = "[0-9]*";
+  levelInput.autocomplete = "off";
   levelInput.title = "Číslo úrovně (potvrď klávesou Enter)";
   levelInput.setAttribute("aria-label", "Číslo úrovně");
   levelInput.addEventListener("change", function () {
-    goToLevel(parseInt(levelInput.value, 10));
+    goToLevel(levelInput.value);
     levelInput.value = levelNumber;
   });
 
@@ -538,11 +596,13 @@ function buildSecretPanel() {
   solutionTextEl.className = "secret-solution";
 
   secretPanel.appendChild(makeIconButton("Předchozí úroveň", PREVIOUS_ICON, function () {
-    goToLevel(levelNumber - 1);
+    if (levelNumber !== "1") {
+      loadLevel(decrementDecimal(levelNumber));
+    }
   }));
   secretPanel.appendChild(levelInput);
   secretPanel.appendChild(makeIconButton("Další úroveň", NEXT_ICON, function () {
-    goToLevel(levelNumber + 1);
+    loadLevel(incrementDecimal(levelNumber));
   }));
   secretPanel.appendChild(makeIconButton("Ukázat řešení", PLAY_ICON, playSolution));
   secretPanel.appendChild(solutionTextEl);

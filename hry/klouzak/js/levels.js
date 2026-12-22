@@ -20,6 +20,24 @@ function createRng(seed) {
   };
 }
 
+function normalizeLevelId(value) {
+  return String(value).trim().replace(/^0+(?=\d)/, "");
+}
+
+function levelSeed(id) {
+  if (id.length <= 6) {
+    return (Number(id) * 7919 + 104729) >>> 0;
+  }
+
+  let hash = 2166136261;
+
+  for (let i = 0; i < id.length; i++) {
+    hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+  }
+
+  return (hash ^ (hash >>> 15)) >>> 0;
+}
+
 function levelConfig(n) {
   const height = 5 + (n >= 10 ? 1 : 0) + (n >= 30 ? 1 : 0);
   const width = 6 + (n >= 6 ? 1 : 0) + (n >= 20 ? 1 : 0);
@@ -217,9 +235,10 @@ function tryGenerate(config, rng) {
   };
 }
 
-function generateLevel(n) {
-  const config = levelConfig(n);
-  const rng = createRng(n * 7919 + 104729);
+function generateLevel(levelId) {
+  const id = normalizeLevelId(levelId);
+  const config = levelConfig(Number(id));
+  const rng = createRng(levelSeed(id));
   let best = null;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {

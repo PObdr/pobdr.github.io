@@ -116,6 +116,11 @@ body {
   font-size: 0.9rem;
 }
 
+.stats span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .board-wrap {
   position: relative;
   flex: 1 1 0;
@@ -176,6 +181,7 @@ body {
   width: var(--cell);
   height: var(--cell);
   padding: 4px;
+  will-change: transform;
   transition-property: transform;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
@@ -280,7 +286,7 @@ button:hover {
 }
 
 .secret-panel input {
-  width: 80px;
+  width: 120px;
   height: 44px;
   border: 2px solid var(--button-bg);
   border-radius: 10px;
