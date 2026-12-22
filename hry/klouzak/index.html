@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Klouzák</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
@@ -11,6 +12,7 @@
   <main class="app">
     <header class="top">
       <h1>Klouzák</h1>
+      <button id="theme-btn" class="icon-btn theme-btn" type="button"></button>
       <div class="stats">
         <span id="level-label">Úroveň 1</span>
         <span id="moves-label">Tahy: 0</span>
@@ -23,10 +25,31 @@
     </div>
 
     <div class="controls">
-      <button id="undo-btn" type="button">Zpět (Z)</button>
-      <button id="restart-btn" type="button">Znovu (R)</button>
-      <button id="skip-btn" type="button">Přeskočit</button>
-      <button id="stats-btn" type="button">Statistiky</button>
+      <button id="undo-btn" class="icon-btn" type="button" title="Zpět o tah (Z)" aria-label="Zpět o tah (Z)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 14 4 9l5-5"/>
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+        </svg>
+      </button>
+      <button id="restart-btn" class="icon-btn" type="button" title="Začít úroveň znovu (R)" aria-label="Začít úroveň znovu (R)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+      </button>
+      <button id="skip-btn" class="icon-btn" type="button" title="Přeskočit úroveň" aria-label="Přeskočit úroveň">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <polygon points="5 4 15 12 5 20 5 4"/>
+          <line x1="19" y1="5" x2="19" y2="19"/>
+        </svg>
+      </button>
+      <button id="stats-btn" class="icon-btn" type="button" title="Statistiky" aria-label="Statistiky">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 20V10"/>
+          <path d="M12 20V4"/>
+          <path d="M6 20v-6"/>
+        </svg>
+      </button>
     </div>
 
     <p class="hint">
@@ -43,8 +66,24 @@
       <div id="summary" class="summary"></div>
       <div id="histogram" class="histogram"></div>
       <div class="overlay-buttons">
-        <button id="next-btn" type="button">Další úroveň</button>
-        <button id="close-btn" type="button">Zavřít</button>
+        <button id="retry-btn" class="icon-btn large" type="button" title="Zopakovat úroveň (výsledek se nezapočítá) – R" aria-label="Zopakovat úroveň (výsledek se nezapočítá) – R">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+        </button>
+        <button id="next-btn" class="icon-btn large primary" type="button" title="Další úroveň – Enter" aria-label="Další úroveň – Enter">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14"/>
+            <path d="m12 5 7 7-7 7"/>
+          </svg>
+        </button>
+        <button id="close-btn" class="icon-btn large" type="button" title="Zavřít – Esc" aria-label="Zavřít – Esc">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
       </div>
     </div>
   </div>

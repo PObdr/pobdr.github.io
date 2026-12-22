@@ -4,6 +4,23 @@ const SYMBOLS = {
   c: "■"
 };
 const STORAGE_KEY = "klouzak-progress-v2";
+const THEME_KEY = "klouzak-theme";
+const THEME_MODES = ["auto", "light", "dark"];
+const THEME_LABELS = {
+  auto: "Motiv: automaticky podle prohlížeče (klikni pro změnu)",
+  light: "Motiv: světlý (klikni pro změnu)",
+  dark: "Motiv: tmavý (klikni pro změnu)"
+};
+const THEME_ICONS = {
+  auto: svgIcon("<rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"M8 21h8\"/><path d=\"M12 17v4\"/>"),
+  light: svgIcon("<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>"),
+  dark: svgIcon("<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>")
+};
+const PLAY_ICON = svgIcon("<polygon points=\"6 3 20 12 6 21 6 3\"/>");
+
+function svgIcon(content) {
+  return "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">" + content + "</svg>";
+}
 const SOLUTION_PASSWORD = "klouzak-reseni";
 const SOLUTION_DELAY = 800;
 const HISTOGRAM_LABELS = ["Optimum", "+1 tah", "+2 tahy", "+3 tahy", "+4 a více"];
@@ -34,6 +51,8 @@ const summaryEl = document.getElementById("summary");
 const histogramEl = document.getElementById("histogram");
 const nextButton = document.getElementById("next-btn");
 const closeButton = document.getElementById("close-btn");
+const retryButton = document.getElementById("retry-btn");
+const themeButton = document.getElementById("theme-btn");
 const levelLabel = document.getElementById("level-label");
 const movesLabel = document.getElementById("moves-label");
 const parLabel = document.getElementById("par-label");
@@ -49,6 +68,7 @@ let stones = [];
 let history = [];
 let moves = 0;
 let solved = false;
+let pendingDifference = null;
 let playing = false;
 let assisted = false;
 let solutionTimer = null;
@@ -91,6 +111,7 @@ function loadLevel(number) {
   moves = 0;
   solved = false;
   assisted = false;
+  pendingDifference = null;
 
   currentLevel.map.forEach(function (line, row) {
     line.split("").forEach(function (ch, col) {
@@ -281,7 +302,7 @@ function updateStatus() {
   parLabel.textContent = "Optimum: " + currentLevel.par;
 }
 
-function computeStats() {
+function computeStats(preview) {
   const buckets = [0, 0, 0, 0, 0];
   let total = 0;
 
@@ -291,11 +312,16 @@ function computeStats() {
     total++;
   });
 
+  if (preview !== null) {
+    buckets[Math.min(preview, buckets.length - 1)]++;
+    total++;
+  }
+
   return { buckets: buckets, total: total };
 }
 
-function renderStats(highlight) {
-  const stats = computeStats();
+function renderStats(highlight, preview) {
+  const stats = computeStats(preview);
   const maxCount = Math.max.apply(null, stats.buckets.concat([1]));
   const optimalShare = stats.total ? Math.round(stats.buckets[0] / stats.total * 100) : 0;
 
@@ -329,12 +355,13 @@ function renderStats(highlight) {
   });
 }
 
-function showOverlay(title, text, highlight, showNext) {
-  overlayTitle.textContent = title;
-  overlayText.textContent = text;
-  nextButton.style.display = showNext ? "" : "none";
-  closeButton.style.display = showNext ? "none" : "";
-  renderStats(highlight);
+function showOverlay(options) {
+  overlayTitle.textContent = options.title;
+  overlayText.textContent = options.text;
+  nextButton.style.display = options.showNext ? "" : "none";
+  retryButton.style.display = options.showRetry ? "" : "none";
+  closeButton.style.display = options.showNext ? "none" : "";
+  renderStats(options.highlight, options.preview === undefined ? null : options.preview);
   overlayEl.classList.remove("hidden");
 }
 
@@ -342,30 +369,68 @@ function showWin() {
   const par = currentLevel.par;
 
   if (assisted) {
-    showOverlay("Ukázka řešení", "Dokončeno za " + moves + " tahů. Do statistik se nezapočítá.", -1, true);
+    showOverlay({
+      title: "Ukázka řešení",
+      text: "Dokončeno za " + moves + " tahů. Do statistik se nezapočítá.",
+      highlight: -1,
+      showNext: true,
+      showRetry: false
+    });
     return;
   }
 
   const difference = Math.max(0, moves - par);
-  const previous = progress.results[levelNumber];
-
-  if (previous === undefined || difference < previous) {
-    progress.results[levelNumber] = difference;
-  }
-  progress.level = Math.max(progress.level, levelNumber + 1);
-  saveProgress();
+  pendingDifference = difference;
 
   const text = difference === 0
     ? "Optimum! " + moves + " tahů."
-    : moves + " tahů (optimum " + par + ").";
-  showOverlay("Hotovo!", text, Math.min(difference, HISTOGRAM_LABELS.length - 1), true);
+    : moves + " tahů (optimum " + par + "). Zopakováním se výsledek nezapočítá.";
+  showOverlay({
+    title: "Hotovo!",
+    text: text,
+    highlight: Math.min(difference, HISTOGRAM_LABELS.length - 1),
+    preview: difference,
+    showNext: true,
+    showRetry: difference > 0
+  });
+}
+
+function commitResult() {
+  if (pendingDifference === null) {
+    return;
+  }
+
+  const previous = progress.results[levelNumber];
+
+  if (previous === undefined || pendingDifference < previous) {
+    progress.results[levelNumber] = pendingDifference;
+  }
+  progress.level = Math.max(progress.level, levelNumber + 1);
+  pendingDifference = null;
+  saveProgress();
+}
+
+function goNext() {
+  commitResult();
+  loadLevel(levelNumber + 1);
+}
+
+function retryLevel() {
+  pendingDifference = null;
+  loadLevel(levelNumber);
 }
 
 function showStats() {
   if (playing) {
     return;
   }
-  showOverlay("Statistiky", "", -1, false);
+  showOverlay({
+    title: "Statistiky",
+    text: "",
+    highlight: -1,
+    showNext: false,
+    showRetry: false
+  });
 }
 
 function skipLevel() {
@@ -439,7 +504,10 @@ function setupSolutionTools() {
 
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Ukázat řešení";
+  button.className = "icon-btn";
+  button.title = "Ukázat řešení";
+  button.setAttribute("aria-label", "Ukázat řešení");
+  button.innerHTML = PLAY_ICON;
   button.addEventListener("click", playSolution);
 
   solutionTextEl = document.createElement("p");
@@ -450,6 +518,42 @@ function setupSolutionTools() {
   panel.appendChild(button);
   panel.appendChild(solutionTextEl);
   document.querySelector(".controls").insertAdjacentElement("afterend", panel);
+}
+
+function loadTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (THEME_MODES.indexOf(saved) !== -1) {
+      return saved;
+    }
+  } catch (error) {
+    // Ukládání může být zakázané.
+  }
+  return "auto";
+}
+
+function applyTheme(mode) {
+  if (mode === "auto") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", mode);
+  }
+
+  themeButton.innerHTML = THEME_ICONS[mode];
+  themeButton.title = THEME_LABELS[mode];
+  themeButton.setAttribute("aria-label", THEME_LABELS[mode]);
+}
+
+function cycleTheme() {
+  const current = loadTheme();
+  const next = THEME_MODES[(THEME_MODES.indexOf(current) + 1) % THEME_MODES.length];
+
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch (error) {
+    // Ukládání může být zakázané.
+  }
+  applyTheme(next);
 }
 
 document.addEventListener("keydown", function (event) {
@@ -467,7 +571,9 @@ document.addEventListener("keydown", function (event) {
 
   if (isOverlayOpen()) {
     if (name === "Enter" && nextButton.style.display !== "none") {
-      loadLevel(levelNumber + 1);
+      goNext();
+    } else if (name === "r" && retryButton.style.display !== "none") {
+      retryLevel();
     } else if (name === "Escape" && closeButton.style.display !== "none") {
       overlayEl.classList.add("hidden");
     }
@@ -525,13 +631,14 @@ document.getElementById("restart-btn").addEventListener("click", function () {
 });
 document.getElementById("skip-btn").addEventListener("click", skipLevel);
 document.getElementById("stats-btn").addEventListener("click", showStats);
-nextButton.addEventListener("click", function () {
-  loadLevel(levelNumber + 1);
-});
+nextButton.addEventListener("click", goNext);
+retryButton.addEventListener("click", retryLevel);
 closeButton.addEventListener("click", function () {
   overlayEl.classList.add("hidden");
 });
+themeButton.addEventListener("click", cycleTheme);
 window.addEventListener("resize", fitCellSize);
 
+applyTheme(loadTheme());
 setupSolutionTools();
 loadLevel(levelNumber);
