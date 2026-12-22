@@ -7,6 +7,8 @@
   --color-a: #f2a49b;
   --color-b: #8ec9e8;
   --color-c: #b5d99c;
+  --color-d: #f3d98b;
+  --color-e: #c9a8e6;
   --button-bg: #d9d1c3;
   --button-hover: #cfc6b5;
   --primary: #6fae52;
@@ -27,6 +29,8 @@
   --color-a: #e8897f;
   --color-b: #6db3da;
   --color-c: #8fc271;
+  --color-d: #d9b84f;
+  --color-e: #a981d6;
   --button-bg: #3a3946;
   --button-hover: #47465a;
   --primary: #5a9a43;
@@ -48,6 +52,8 @@
     --color-a: #e8897f;
     --color-b: #6db3da;
     --color-c: #8fc271;
+    --color-d: #d9b84f;
+    --color-e: #a981d6;
     --button-bg: #3a3946;
     --button-hover: #47465a;
     --primary: #5a9a43;
@@ -174,6 +180,14 @@ body {
   color: var(--color-c);
 }
 
+.cell.goal.color-d span {
+  color: var(--color-d);
+}
+
+.cell.goal.color-e span {
+  color: var(--color-e);
+}
+
 .stone {
   position: absolute;
   left: 0;
@@ -208,6 +222,14 @@ body {
 
 .stone.color-c .stone-inner {
   background: var(--color-c);
+}
+
+.stone.color-d .stone-inner {
+  background: var(--color-d);
+}
+
+.stone.color-e .stone-inner {
+  background: var(--color-e);
 }
 
 .stone.done .stone-inner {

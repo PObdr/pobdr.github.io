@@ -1,7 +1,9 @@
 const SYMBOLS = {
   a: "●",
   b: "▲",
-  c: "■"
+  c: "■",
+  d: "◆",
+  e: "★"
 };
 const STORAGE_KEY = "klouzak-progress-v2";
 const THEME_KEY = "klouzak-theme";
@@ -64,6 +66,8 @@ let progress = loadProgress();
 let levelNumber = progress.level;
 let currentLevel = null;
 let cellSize = 56;
+let prefetched = null;
+let prefetchTimer = null;
 let width = 0;
 let height = 0;
 let walls = new Set();
@@ -152,10 +156,37 @@ function maxDecimal(a, b) {
   return compareDecimal(a, b) >= 0 ? a : b;
 }
 
+function takeLevel(id) {
+  if (prefetched && prefetched.id === id) {
+    const level = prefetched.level;
+    prefetched = null;
+    return level;
+  }
+
+  return generateLevel(id);
+}
+
+function schedulePrefetch() {
+  const idle = window.requestIdleCallback || function (callback) {
+    return setTimeout(callback, 0);
+  };
+
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(function () {
+    idle(function () {
+      const nextId = incrementDecimal(levelNumber);
+
+      if (!prefetched || prefetched.id !== nextId) {
+        prefetched = { id: nextId, level: generateLevel(nextId) };
+      }
+    });
+  }, 800);
+}
+
 function loadLevel(number) {
   stopSolution();
   levelNumber = number;
-  currentLevel = generateLevel(number);
+  currentLevel = takeLevel(number);
   height = currentLevel.map.length;
   width = currentLevel.map[0].length;
   walls = new Set();
@@ -183,6 +214,7 @@ function loadLevel(number) {
   buildBoard();
   updateStatus();
   updateSecretPanel();
+  schedulePrefetch();
 }
 
 function fitCellSize() {

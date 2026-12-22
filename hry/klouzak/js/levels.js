@@ -1,4 +1,4 @@
-const COLOR_LETTERS = ["a", "b", "c"];
+const COLOR_LETTERS = ["a", "b", "c", "d", "e"];
 const LETTER_DIRECTIONS = [
   { letter: "U", dr: -1, dc: 0 },
   { letter: "D", dr: 1, dc: 0 },
@@ -6,7 +6,10 @@ const LETTER_DIRECTIONS = [
   { letter: "R", dr: 0, dc: 1 }
 ];
 const MAX_ATTEMPTS = 200;
-const MAX_BFS_STATES = 40000;
+const MAX_BFS_STATES = 60000;
+const WORK_BUDGET = 150000;
+
+let workDone = 0;
 
 function createRng(seed) {
   let state = seed >>> 0;
@@ -39,108 +42,125 @@ function levelSeed(id) {
 }
 
 function levelConfig(n) {
-  const height = 5 + (n >= 10 ? 1 : 0) + (n >= 30 ? 1 : 0);
-  const width = 6 + (n >= 6 ? 1 : 0) + (n >= 20 ? 1 : 0);
+  const growth = n > 40 ? Math.log2(n / 40) : 0;
+  const extraSize = Math.min(Math.floor(growth / 2), 3);
+  const height = 5 + (n >= 10 ? 1 : 0) + (n >= 30 ? 1 : 0) + extraSize;
+  const width = 6 + (n >= 6 ? 1 : 0) + (n >= 20 ? 1 : 0) + extraSize;
   const interior = (height - 2) * (width - 2);
+  const baseStones = n < 6 ? 1 : (n < 16 ? 2 : 3);
 
   return {
     width: width,
     height: height,
-    stoneCount: n < 6 ? 1 : (n < 16 ? 2 : 3),
-    wallCount: Math.min(3 + Math.floor(n / 4), Math.floor(interior * 0.3)),
-    targetMoves: Math.min(2 + Math.floor(n / 2.5), 14),
-    scrambleMoves: 6 + Math.min(Math.floor(n / 3), 12)
+    stoneCount: baseStones + Math.min(Math.floor(growth / 2.5), 2),
+    wallCount: Math.min(3 + Math.floor(n / 4) + Math.floor(growth * 1.5), Math.floor(interior * 0.3)),
+    targetMoves: Math.min(2 + Math.floor(n / 2.5), 14) + Math.min(Math.floor(growth * 1.2), 6),
+    scrambleMoves: 6 + Math.min(Math.floor(n / 3), 12) + Math.min(Math.floor(growth * 3), 24)
   };
 }
 
 function slidePositions(positions, direction, width, height, isWall) {
-  const dr = direction.dr;
-  const dc = direction.dc;
-  const occupied = new Uint8Array(width * height);
+  const count = positions.length;
+  const step = direction.dr * width + direction.dc;
+  const blocked = new Uint8Array(isWall);
   const result = positions.slice();
+  const order = [];
   let changed = false;
 
-  positions.forEach(function (pos) {
-    occupied[pos] = 1;
-  });
+  for (let i = 0; i < count; i++) {
+    blocked[positions[i]] = 1;
+    order.push(i);
+  }
 
-  const order = positions.map(function (pos, index) {
-    return index;
-  }).sort(function (i, j) {
-    const pi = Math.floor(positions[i] / width) * dr + (positions[i] % width) * dc;
-    const pj = Math.floor(positions[j] / width) * dr + (positions[j] % width) * dc;
-    return pj - pi;
-  });
+  for (let i = 1; i < count; i++) {
+    const current = order[i];
+    let j = i - 1;
 
-  order.forEach(function (index) {
-    let row = Math.floor(result[index] / width);
-    let col = result[index] % width;
-    occupied[result[index]] = 0;
-
-    while (true) {
-      const nextRow = row + dr;
-      const nextCol = col + dc;
-      if (nextRow < 0 || nextCol < 0 || nextRow >= height || nextCol >= width) {
-        break;
-      }
-      const nextPos = nextRow * width + nextCol;
-      if (isWall[nextPos] || occupied[nextPos]) {
-        break;
-      }
-      row = nextRow;
-      col = nextCol;
+    while (j >= 0 && (positions[order[j]] - positions[current]) * step < 0) {
+      order[j + 1] = order[j];
+      j--;
     }
+    order[j + 1] = current;
+  }
 
-    const finalPos = row * width + col;
-    occupied[finalPos] = 1;
-    if (finalPos !== result[index]) {
+  for (let k = 0; k < count; k++) {
+    const index = order[k];
+    let pos = positions[index];
+
+    blocked[pos] = 0;
+    while (!blocked[pos + step]) {
+      pos += step;
+    }
+    blocked[pos] = 1;
+
+    if (pos !== positions[index]) {
       changed = true;
     }
-    result[index] = finalPos;
-  });
+    result[index] = pos;
+  }
 
   return changed ? result : null;
 }
 
-function solvePositions(start, goal, width, height, isWall) {
-  const goalKey = goal.join(",");
-  const nodes = [{ positions: start, parent: -1, letter: "" }];
-  const seen = new Set([start.join(",")]);
+function encodePositions(positions, cells) {
+  let code = 0;
 
-  if (start.join(",") === goalKey) {
+  for (let i = 0; i < positions.length; i++) {
+    code = code * cells + positions[i];
+  }
+
+  return code;
+}
+
+function solvePositions(start, goal, width, height, isWall) {
+  const cells = width * height;
+  const goalCode = encodePositions(goal, cells);
+  const startCode = encodePositions(start, cells);
+
+  if (startCode === goalCode) {
     return "";
   }
 
+  const nodes = [start];
+  const parents = [-1];
+  const letters = [""];
+  const seen = new Set([startCode]);
+
   for (let head = 0; head < nodes.length; head++) {
     for (let d = 0; d < LETTER_DIRECTIONS.length; d++) {
-      const next = slidePositions(nodes[head].positions, LETTER_DIRECTIONS[d], width, height, isWall);
+      const next = slidePositions(nodes[head], LETTER_DIRECTIONS[d], width, height, isWall);
       if (!next) {
         continue;
       }
 
-      const key = next.join(",");
-      if (seen.has(key)) {
+      const code = encodePositions(next, cells);
+      if (seen.has(code)) {
         continue;
       }
-      seen.add(key);
-      nodes.push({ positions: next, parent: head, letter: LETTER_DIRECTIONS[d].letter });
+      seen.add(code);
+      nodes.push(next);
+      parents.push(head);
+      letters.push(LETTER_DIRECTIONS[d].letter);
 
-      if (key === goalKey) {
+      if (code === goalCode) {
         let path = "";
         let cursor = nodes.length - 1;
-        while (nodes[cursor].parent !== -1) {
-          path = nodes[cursor].letter + path;
-          cursor = nodes[cursor].parent;
+        while (parents[cursor] !== -1) {
+          path = letters[cursor] + path;
+          cursor = parents[cursor];
         }
+        workDone += nodes.length;
         return path;
       }
 
       if (nodes.length > MAX_BFS_STATES) {
+        workDone += nodes.length;
         return null;
       }
     }
   }
 
+  workDone += nodes.length;
   return null;
 }
 
@@ -241,6 +261,8 @@ function generateLevel(levelId) {
   const rng = createRng(levelSeed(id));
   let best = null;
 
+  workDone = 0;
+
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const level = tryGenerate(config, rng);
 
@@ -251,6 +273,9 @@ function generateLevel(levelId) {
       best = level;
     }
     if (level.par >= config.targetMoves) {
+      break;
+    }
+    if (best && workDone > WORK_BUDGET) {
       break;
     }
   }
