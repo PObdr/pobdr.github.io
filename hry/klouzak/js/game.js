@@ -3,9 +3,10 @@ const SYMBOLS = {
   b: "▲",
   c: "■"
 };
-const STORAGE_KEY = "klouzak-progress-v1";
+const STORAGE_KEY = "klouzak-progress-v2";
 const SOLUTION_PASSWORD = "klouzak-reseni";
 const SOLUTION_DELAY = 800;
+const HISTOGRAM_LABELS = ["Optimum", "+1 tah", "+2 tahy", "+3 tahy", "+4 a více"];
 const DIRECTIONS = {
   up: [-1, 0],
   down: [1, 0],
@@ -27,15 +28,19 @@ const ARROW_BY_LETTER = {
 
 const boardEl = document.getElementById("board");
 const overlayEl = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlay-title");
+const overlayText = document.getElementById("overlay-text");
+const summaryEl = document.getElementById("summary");
+const histogramEl = document.getElementById("histogram");
+const nextButton = document.getElementById("next-btn");
+const closeButton = document.getElementById("close-btn");
 const levelLabel = document.getElementById("level-label");
 const movesLabel = document.getElementById("moves-label");
 const parLabel = document.getElementById("par-label");
-const starsEl = document.getElementById("stars");
-const overlayText = document.getElementById("overlay-text");
-const levelSelectEl = document.getElementById("level-select");
 
 let progress = loadProgress();
-let levelIndex = Math.min(progress.unlocked, LEVELS.length - 1);
+let levelNumber = progress.level;
+let currentLevel = null;
 let width = 0;
 let height = 0;
 let walls = new Set();
@@ -52,13 +57,13 @@ let solutionTextEl = null;
 function loadProgress() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && typeof saved.unlocked === "number") {
+    if (saved && typeof saved.level === "number" && saved.results) {
       return saved;
     }
   } catch (error) {
     // Poškozená data ignorujeme.
   }
-  return { unlocked: 0, best: {} };
+  return { level: 1, results: {}, skipped: 0 };
 }
 
 function saveProgress() {
@@ -73,12 +78,12 @@ function key(row, col) {
   return row + "," + col;
 }
 
-function loadLevel(index) {
-  const level = LEVELS[index];
+function loadLevel(number) {
   stopSolution();
-  levelIndex = index;
-  height = level.map.length;
-  width = level.map[0].length;
+  levelNumber = number;
+  currentLevel = generateLevel(number);
+  height = currentLevel.map.length;
+  width = currentLevel.map[0].length;
   walls = new Set();
   goals = [];
   stones = [];
@@ -87,7 +92,7 @@ function loadLevel(index) {
   solved = false;
   assisted = false;
 
-  level.map.forEach(function (line, row) {
+  currentLevel.map.forEach(function (line, row) {
     line.split("").forEach(function (ch, col) {
       if (ch === "#") {
         walls.add(key(row, col));
@@ -103,7 +108,6 @@ function loadLevel(index) {
   buildBoard();
   updateStatus();
   updateSolutionText();
-  buildLevelSelect();
 }
 
 function fitCellSize() {
@@ -202,8 +206,12 @@ function snapshot() {
   });
 }
 
+function isOverlayOpen() {
+  return !overlayEl.classList.contains("hidden");
+}
+
 function move(direction, fromSolution) {
-  if (solved || (playing && !fromSolution)) {
+  if (solved || isOverlayOpen() || (playing && !fromSolution)) {
     return;
   }
 
@@ -231,7 +239,7 @@ function move(direction, fromSolution) {
 }
 
 function undo() {
-  if (solved || playing || history.length === 0) {
+  if (solved || playing || isOverlayOpen() || history.length === 0) {
     return;
   }
 
@@ -266,59 +274,109 @@ function updateDone() {
 }
 
 function updateStatus() {
-  levelLabel.textContent = "Úroveň " + (levelIndex + 1) + " / " + LEVELS.length;
+  levelLabel.textContent = "Úroveň " + levelNumber;
   movesLabel.textContent = "Tahy: " + moves;
-  parLabel.textContent = "Cíl: " + LEVELS[levelIndex].par;
+  parLabel.textContent = "Optimum: " + currentLevel.par;
 }
 
-function countStars(count, par) {
-  if (count <= par) {
-    return 3;
-  }
-  return count <= par + 2 ? 2 : 1;
+function computeStats() {
+  const buckets = [0, 0, 0, 0, 0];
+  let total = 0;
+
+  Object.keys(progress.results).forEach(function (levelKey) {
+    const difference = progress.results[levelKey];
+    buckets[Math.min(difference, buckets.length - 1)]++;
+    total++;
+  });
+
+  return { buckets: buckets, total: total };
+}
+
+function renderStats(highlight) {
+  const stats = computeStats();
+  const maxCount = Math.max.apply(null, stats.buckets.concat([1]));
+  const optimalShare = stats.total ? Math.round(stats.buckets[0] / stats.total * 100) : 0;
+
+  summaryEl.innerHTML =
+    "<div><strong>" + stats.total + "</strong><span>dokončeno</span></div>" +
+    "<div><strong>" + optimalShare + " %</strong><span>na optimum</span></div>" +
+    "<div><strong>" + progress.skipped + "</strong><span>přeskočeno</span></div>";
+
+  histogramEl.innerHTML = "";
+  stats.buckets.forEach(function (count, index) {
+    const row = document.createElement("div");
+    row.className = "hist-row";
+
+    const label = document.createElement("span");
+    label.className = "hist-label";
+    label.textContent = HISTOGRAM_LABELS[index];
+
+    const track = document.createElement("div");
+    track.className = "hist-track";
+
+    const bar = document.createElement("div");
+    bar.className = "hist-bar";
+    bar.classList.toggle("highlight", index === highlight);
+    bar.style.width = Math.max(8, Math.round(count / maxCount * 100)) + "%";
+    bar.textContent = count;
+
+    track.appendChild(bar);
+    row.appendChild(label);
+    row.appendChild(track);
+    histogramEl.appendChild(row);
+  });
+}
+
+function showOverlay(title, text, highlight, showNext) {
+  overlayTitle.textContent = title;
+  overlayText.textContent = text;
+  nextButton.style.display = showNext ? "" : "none";
+  closeButton.style.display = showNext ? "none" : "";
+  renderStats(highlight);
+  overlayEl.classList.remove("hidden");
 }
 
 function showWin() {
-  const par = LEVELS[levelIndex].par;
+  const par = currentLevel.par;
 
   if (assisted) {
-    starsEl.textContent = "";
-    overlayText.textContent = "Ukázka řešení dokončena (" + moves + " tahů)";
-  } else {
-    const stars = countStars(moves, par);
-    const best = progress.best[levelIndex];
-
-    if (!best || moves < best) {
-      progress.best[levelIndex] = moves;
-    }
-    progress.unlocked = Math.max(progress.unlocked, Math.min(levelIndex + 1, LEVELS.length - 1));
-    saveProgress();
-
-    starsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-    overlayText.textContent = "Tahy: " + moves + " (cíl " + par + ")";
+    showOverlay("Ukázka řešení", "Dokončeno za " + moves + " tahů. Do statistik se nezapočítá.", -1, true);
+    return;
   }
 
-  document.getElementById("next-btn").style.display =
-    levelIndex < LEVELS.length - 1 ? "" : "none";
-  overlayEl.classList.remove("hidden");
-  buildLevelSelect();
+  const difference = Math.max(0, moves - par);
+  const previous = progress.results[levelNumber];
+
+  if (previous === undefined || difference < previous) {
+    progress.results[levelNumber] = difference;
+  }
+  progress.level = Math.max(progress.level, levelNumber + 1);
+  saveProgress();
+
+  const text = difference === 0
+    ? "Optimum! " + moves + " tahů."
+    : moves + " tahů (optimum " + par + ").";
+  showOverlay("Hotovo!", text, Math.min(difference, HISTOGRAM_LABELS.length - 1), true);
 }
 
-function buildLevelSelect() {
-  levelSelectEl.innerHTML = "";
+function showStats() {
+  if (playing) {
+    return;
+  }
+  showOverlay("Statistiky", "", -1, false);
+}
 
-  LEVELS.forEach(function (level, index) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = index + 1;
-    button.disabled = index > progress.unlocked;
-    button.classList.toggle("current", index === levelIndex);
-    button.classList.toggle("solved", progress.best[index] !== undefined);
-    button.addEventListener("click", function () {
-      loadLevel(index);
-    });
-    levelSelectEl.appendChild(button);
-  });
+function skipLevel() {
+  if (playing || isOverlayOpen()) {
+    return;
+  }
+
+  if (progress.results[levelNumber] === undefined) {
+    progress.skipped++;
+  }
+  progress.level = Math.max(progress.level, levelNumber + 1);
+  saveProgress();
+  loadLevel(levelNumber + 1);
 }
 
 function isSolutionEnabled() {
@@ -333,10 +391,14 @@ function stopSolution() {
 }
 
 function playSolution() {
-  const letters = LEVELS[levelIndex].solution.split("");
+  if (isOverlayOpen()) {
+    return;
+  }
+
+  const letters = currentLevel.solution.split("");
   let step = 0;
 
-  loadLevel(levelIndex);
+  loadLevel(levelNumber);
   assisted = true;
   playing = true;
 
@@ -356,7 +418,7 @@ function updateSolutionText() {
     return;
   }
 
-  solutionTextEl.textContent = LEVELS[levelIndex].solution
+  solutionTextEl.textContent = currentLevel.solution
     .split("")
     .map(function (letter) {
       return ARROW_BY_LETTER[letter];
@@ -401,13 +463,22 @@ document.addEventListener("keydown", function (event) {
   };
   const name = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
+  if (isOverlayOpen()) {
+    if (name === "Enter" && nextButton.style.display !== "none") {
+      loadLevel(levelNumber + 1);
+    } else if (name === "Escape" && closeButton.style.display !== "none") {
+      overlayEl.classList.add("hidden");
+    }
+    return;
+  }
+
   if (keys[name]) {
     event.preventDefault();
     move(keys[name]);
   } else if (name === "z") {
     undo();
   } else if (name === "r") {
-    loadLevel(levelIndex);
+    loadLevel(levelNumber);
   }
 });
 
@@ -439,12 +510,17 @@ boardEl.addEventListener("pointerup", function (event) {
 
 document.getElementById("undo-btn").addEventListener("click", undo);
 document.getElementById("restart-btn").addEventListener("click", function () {
-  loadLevel(levelIndex);
+  loadLevel(levelNumber);
 });
-document.getElementById("next-btn").addEventListener("click", function () {
-  loadLevel(Math.min(levelIndex + 1, LEVELS.length - 1));
+document.getElementById("skip-btn").addEventListener("click", skipLevel);
+document.getElementById("stats-btn").addEventListener("click", showStats);
+nextButton.addEventListener("click", function () {
+  loadLevel(levelNumber + 1);
+});
+closeButton.addEventListener("click", function () {
+  overlayEl.classList.add("hidden");
 });
 window.addEventListener("resize", fitCellSize);
 
 setupSolutionTools();
-loadLevel(levelIndex);
+loadLevel(levelNumber);

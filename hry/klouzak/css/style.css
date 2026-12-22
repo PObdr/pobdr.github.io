@@ -129,13 +129,14 @@ body {
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   margin: 16px 0;
 }
 
 button {
-  padding: 10px 18px;
+  padding: 10px 16px;
   border: none;
   border-radius: 10px;
   background: #d9d1c3;
@@ -148,63 +149,94 @@ button:hover {
   background: #cfc6b5;
 }
 
-.levels {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.levels button {
-  width: 42px;
-  height: 42px;
-  padding: 0;
-}
-
-.levels button.current {
-  background: var(--text);
-  color: #fff;
-}
-
-.levels button.solved {
-  background: var(--color-c);
-}
-
-.levels button.current.solved {
-  background: var(--text);
-}
-
-.levels button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .hint {
   font-size: 0.85rem;
   opacity: 0.75;
 }
 
 .overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(245, 241, 234, 0.85);
-  border-radius: 10px;
+  padding: 12px;
+  background: rgba(245, 241, 234, 0.94);
 }
 
 .overlay.hidden {
   display: none;
 }
 
+.overlay-box {
+  width: min(100%, 360px);
+  text-align: center;
+}
+
 .overlay-box h2 {
   margin: 0 0 8px;
 }
 
-.stars {
-  margin: 4px 0;
-  font-size: 2rem;
-  color: #e0a526;
+.overlay-box p {
+  min-height: 1.2em;
+  margin: 0 0 12px;
+}
+
+.summary {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 16px;
+}
+
+.summary div {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary strong {
+  font-size: 1.6rem;
+}
+
+.summary span {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.hist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+  font-size: 0.9rem;
+}
+
+.hist-label {
+  width: 76px;
+  text-align: right;
+}
+
+.hist-track {
+  flex: 1;
+  text-align: left;
+}
+
+.hist-bar {
+  min-width: 26px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #a69d8d;
+  color: #fff;
+  text-align: right;
+}
+
+.hist-bar.highlight {
+  background: #6fae52;
+}
+
+.overlay-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
 }
