@@ -111,9 +111,11 @@ function loadLevel(number) {
 }
 
 function fitCellSize() {
-  const available = Math.min(window.innerWidth - 24, 520);
-  const size = Math.floor(available / width);
-  document.documentElement.style.setProperty("--cell", Math.min(64, size) + "px");
+  const area = boardEl.parentElement;
+  const sizeByWidth = Math.floor(area.clientWidth / width);
+  const sizeByHeight = Math.floor(area.clientHeight / height);
+  const size = Math.max(20, Math.min(64, sizeByWidth, sizeByHeight));
+  document.documentElement.style.setProperty("--cell", size + "px");
 }
 
 function buildBoard() {
