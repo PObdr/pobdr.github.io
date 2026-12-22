@@ -17,11 +17,13 @@ const THEME_ICONS = {
   dark: svgIcon("<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>")
 };
 const PLAY_ICON = svgIcon("<polygon points=\"6 3 20 12 6 21 6 3\"/>");
+const PREVIOUS_ICON = svgIcon("<path d=\"M19 12H5\"/><path d=\"m12 19-7-7 7-7\"/>");
+const NEXT_ICON = svgIcon("<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>");
 
 function svgIcon(content) {
   return "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">" + content + "</svg>";
 }
-const SOLUTION_PASSWORD = "klouzak-reseni";
+const SECRET_WINDOW = 10000;
 const SOLUTION_DELAY = 800;
 const HISTOGRAM_LABELS = ["Optimum", "+1 tah", "+2 tahy", "+3 tahy", "+4 a více"];
 const DIRECTIONS = {
@@ -53,6 +55,7 @@ const nextButton = document.getElementById("next-btn");
 const closeButton = document.getElementById("close-btn");
 const retryButton = document.getElementById("retry-btn");
 const themeButton = document.getElementById("theme-btn");
+const titleEl = document.querySelector(".top h1");
 const levelLabel = document.getElementById("level-label");
 const movesLabel = document.getElementById("moves-label");
 const parLabel = document.getElementById("par-label");
@@ -72,6 +75,11 @@ let pendingDifference = null;
 let playing = false;
 let assisted = false;
 let solutionTimer = null;
+let secretMode = false;
+let secretStage = 0;
+let secretDeadline = 0;
+let secretPanel = null;
+let levelInput = null;
 let solutionTextEl = null;
 
 function loadProgress() {
@@ -128,7 +136,7 @@ function loadLevel(number) {
   overlayEl.classList.add("hidden");
   buildBoard();
   updateStatus();
-  updateSolutionText();
+  updateSecretPanel();
 }
 
 function fitCellSize() {
@@ -368,9 +376,9 @@ function showOverlay(options) {
 function showWin() {
   const par = currentLevel.par;
 
-  if (assisted) {
+  if (assisted || secretMode) {
     showOverlay({
-      title: "Ukázka řešení",
+      title: assisted ? "Ukázka řešení" : "Tajný režim",
       text: "Dokončeno za " + moves + " tahů. Do statistik se nezapočítá.",
       highlight: -1,
       showNext: true,
@@ -438,17 +446,14 @@ function skipLevel() {
     return;
   }
 
-  if (progress.results[levelNumber] === undefined) {
-    progress.skipped++;
+  if (!secretMode) {
+    if (progress.results[levelNumber] === undefined) {
+      progress.skipped++;
+    }
+    progress.level = Math.max(progress.level, levelNumber + 1);
+    saveProgress();
   }
-  progress.level = Math.max(progress.level, levelNumber + 1);
-  saveProgress();
   loadLevel(levelNumber + 1);
-}
-
-function isSolutionEnabled() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("reseni") === SOLUTION_PASSWORD;
 }
 
 function stopSolution() {
@@ -480,11 +485,31 @@ function playSolution() {
   }, SOLUTION_DELAY);
 }
 
-function updateSolutionText() {
-  if (!solutionTextEl) {
+function makeIconButton(title, icon, handler) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "icon-btn";
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.innerHTML = icon;
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function goToLevel(number) {
+  if (!isFinite(number) || number < 1) {
     return;
   }
 
+  loadLevel(Math.min(Math.floor(number), 999999));
+}
+
+function updateSecretPanel() {
+  if (!secretPanel) {
+    return;
+  }
+
+  levelInput.value = levelNumber;
   solutionTextEl.textContent = currentLevel.solution
     .split("")
     .map(function (letter) {
@@ -493,31 +518,102 @@ function updateSolutionText() {
     .join(" ");
 }
 
-function setupSolutionTools() {
-  if (!isSolutionEnabled()) {
+function buildSecretPanel() {
+  secretPanel = document.createElement("div");
+  secretPanel.className = "secret-panel";
+
+  levelInput = document.createElement("input");
+  levelInput.type = "number";
+  levelInput.min = "1";
+  levelInput.step = "1";
+  levelInput.inputMode = "numeric";
+  levelInput.title = "Číslo úrovně (potvrď klávesou Enter)";
+  levelInput.setAttribute("aria-label", "Číslo úrovně");
+  levelInput.addEventListener("change", function () {
+    goToLevel(parseInt(levelInput.value, 10));
+    levelInput.value = levelNumber;
+  });
+
+  solutionTextEl = document.createElement("p");
+  solutionTextEl.className = "secret-solution";
+
+  secretPanel.appendChild(makeIconButton("Předchozí úroveň", PREVIOUS_ICON, function () {
+    goToLevel(levelNumber - 1);
+  }));
+  secretPanel.appendChild(levelInput);
+  secretPanel.appendChild(makeIconButton("Další úroveň", NEXT_ICON, function () {
+    goToLevel(levelNumber + 1);
+  }));
+  secretPanel.appendChild(makeIconButton("Ukázat řešení", PLAY_ICON, playSolution));
+  secretPanel.appendChild(solutionTextEl);
+
+  document.querySelector(".controls").insertAdjacentElement("afterend", secretPanel);
+}
+
+function toggleSecretMode() {
+  if (secretMode) {
+    secretMode = false;
+    secretPanel.remove();
+    secretPanel = null;
+    levelInput = null;
+    solutionTextEl = null;
+    loadLevel(progress.level);
     return;
   }
 
-  const panel = document.createElement("div");
-  panel.className = "solution-panel";
-  panel.style.margin = "0 0 12px";
+  secretMode = true;
+  buildSecretPanel();
+  updateSecretPanel();
+  fitCellSize();
+}
 
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "icon-btn";
-  button.title = "Ukázat řešení";
-  button.setAttribute("aria-label", "Ukázat řešení");
-  button.innerHTML = PLAY_ICON;
-  button.addEventListener("click", playSolution);
+function tappedCorner(event) {
+  const rect = boardEl.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
 
-  solutionTextEl = document.createElement("p");
-  solutionTextEl.style.fontSize = "1.3rem";
-  solutionTextEl.style.letterSpacing = "2px";
-  solutionTextEl.style.margin = "8px 0 0";
+  if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) {
+    return null;
+  }
 
-  panel.appendChild(button);
-  panel.appendChild(solutionTextEl);
-  document.querySelector(".controls").insertAdjacentElement("afterend", panel);
+  return {
+    row: Math.floor(y / (rect.height / height)),
+    col: Math.floor(x / (rect.width / width))
+  };
+}
+
+function handleSecretTap(event) {
+  const now = Date.now();
+
+  if (event.target === titleEl) {
+    secretStage = 1;
+    secretDeadline = now + SECRET_WINDOW;
+    return;
+  }
+
+  if (secretStage === 0) {
+    return;
+  }
+
+  const corners = [
+    { row: 0, col: 0 },
+    { row: 0, col: width - 1 },
+    { row: height - 1, col: width - 1 },
+    { row: height - 1, col: 0 }
+  ];
+  const expected = corners[secretStage - 1];
+  const tapped = tappedCorner(event);
+
+  if (now > secretDeadline || !tapped || tapped.row !== expected.row || tapped.col !== expected.col) {
+    secretStage = 0;
+    return;
+  }
+
+  secretStage++;
+  if (secretStage === corners.length + 1) {
+    secretStage = 0;
+    toggleSecretMode();
+  }
 }
 
 function loadTheme() {
@@ -569,6 +665,10 @@ document.addEventListener("keydown", function (event) {
   };
   const name = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
+  if (event.target.tagName === "INPUT") {
+    return;
+  }
+
   if (isOverlayOpen()) {
     if (name === "Enter" && nextButton.style.display !== "none") {
       goNext();
@@ -593,7 +693,7 @@ document.addEventListener("keydown", function (event) {
 let touchStart = null;
 
 document.addEventListener("pointerdown", function (event) {
-  if (isOverlayOpen() || event.target.closest("button")) {
+  if (isOverlayOpen() || event.target.closest("button, input")) {
     touchStart = null;
     return;
   }
@@ -611,6 +711,7 @@ document.addEventListener("pointerup", function (event) {
   touchStart = null;
 
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) {
+    handleSecretTap(event);
     return;
   }
 
@@ -640,5 +741,4 @@ themeButton.addEventListener("click", cycleTheme);
 window.addEventListener("resize", fitCellSize);
 
 applyTheme(loadTheme());
-setupSolutionTools();
 loadLevel(levelNumber);
