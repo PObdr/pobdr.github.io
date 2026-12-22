@@ -486,11 +486,16 @@ document.addEventListener("keydown", function (event) {
 
 let touchStart = null;
 
-boardEl.addEventListener("pointerdown", function (event) {
+document.addEventListener("pointerdown", function (event) {
+  if (isOverlayOpen() || event.target.closest("button")) {
+    touchStart = null;
+    return;
+  }
+
   touchStart = { x: event.clientX, y: event.clientY };
 });
 
-boardEl.addEventListener("pointerup", function (event) {
+document.addEventListener("pointerup", function (event) {
   if (!touchStart) {
     return;
   }
@@ -508,6 +513,10 @@ boardEl.addEventListener("pointerup", function (event) {
   } else {
     move(dy > 0 ? "down" : "up");
   }
+});
+
+document.addEventListener("pointercancel", function () {
+  touchStart = null;
 });
 
 document.getElementById("undo-btn").addEventListener("click", undo);
