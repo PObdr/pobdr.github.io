@@ -1,6 +1,7 @@
 const LEVELS = [
   {
     par: 2,
+    solution: "DR",
     map: [
       "#######",
       "#a....#",
@@ -11,6 +12,7 @@ const LEVELS = [
   },
   {
     par: 3,
+    solution: "RDR",
     map: [
       "#######",
       "#a.#..#",
@@ -21,6 +23,7 @@ const LEVELS = [
   },
   {
     par: 7,
+    solution: "URDLDLD",
     map: [
       "#######",
       "##....#",
@@ -32,6 +35,7 @@ const LEVELS = [
   },
   {
     par: 7,
+    solution: "LDRULDL",
     map: [
       "#######",
       "#..#..#",
@@ -44,6 +48,7 @@ const LEVELS = [
   },
   {
     par: 8,
+    solution: "LDRULURD",
     map: [
       "#######",
       "#b##..#",
@@ -55,6 +60,7 @@ const LEVELS = [
   },
   {
     par: 8,
+    solution: "ULDLDRUR",
     map: [
       "########",
       "#...c.A#",
@@ -67,6 +73,7 @@ const LEVELS = [
   },
   {
     par: 9,
+    solution: "DLURDRULD",
     map: [
       "########",
       "#.#.#..#",

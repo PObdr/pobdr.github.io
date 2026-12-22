@@ -4,11 +4,25 @@ const SYMBOLS = {
   c: "■"
 };
 const STORAGE_KEY = "klouzak-progress-v1";
+const SOLUTION_PASSWORD = "klouzak-reseni";
+const SOLUTION_DELAY = 800;
 const DIRECTIONS = {
   up: [-1, 0],
   down: [1, 0],
   left: [0, -1],
   right: [0, 1]
+};
+const DIRECTION_BY_LETTER = {
+  U: "up",
+  D: "down",
+  L: "left",
+  R: "right"
+};
+const ARROW_BY_LETTER = {
+  U: "↑",
+  D: "↓",
+  L: "←",
+  R: "→"
 };
 
 const boardEl = document.getElementById("board");
@@ -30,6 +44,10 @@ let stones = [];
 let history = [];
 let moves = 0;
 let solved = false;
+let playing = false;
+let assisted = false;
+let solutionTimer = null;
+let solutionTextEl = null;
 
 function loadProgress() {
   try {
@@ -57,6 +75,7 @@ function key(row, col) {
 
 function loadLevel(index) {
   const level = LEVELS[index];
+  stopSolution();
   levelIndex = index;
   height = level.map.length;
   width = level.map[0].length;
@@ -66,6 +85,7 @@ function loadLevel(index) {
   history = [];
   moves = 0;
   solved = false;
+  assisted = false;
 
   level.map.forEach(function (line, row) {
     line.split("").forEach(function (ch, col) {
@@ -82,6 +102,7 @@ function loadLevel(index) {
   overlayEl.classList.add("hidden");
   buildBoard();
   updateStatus();
+  updateSolutionText();
   buildLevelSelect();
 }
 
@@ -181,8 +202,8 @@ function snapshot() {
   });
 }
 
-function move(direction) {
-  if (solved) {
+function move(direction, fromSolution) {
+  if (solved || (playing && !fromSolution)) {
     return;
   }
 
@@ -210,7 +231,7 @@ function move(direction) {
 }
 
 function undo() {
-  if (solved || history.length === 0) {
+  if (solved || playing || history.length === 0) {
     return;
   }
 
@@ -259,17 +280,24 @@ function countStars(count, par) {
 
 function showWin() {
   const par = LEVELS[levelIndex].par;
-  const stars = countStars(moves, par);
-  const best = progress.best[levelIndex];
 
-  if (!best || moves < best) {
-    progress.best[levelIndex] = moves;
+  if (assisted) {
+    starsEl.textContent = "";
+    overlayText.textContent = "Ukázka řešení dokončena (" + moves + " tahů)";
+  } else {
+    const stars = countStars(moves, par);
+    const best = progress.best[levelIndex];
+
+    if (!best || moves < best) {
+      progress.best[levelIndex] = moves;
+    }
+    progress.unlocked = Math.max(progress.unlocked, Math.min(levelIndex + 1, LEVELS.length - 1));
+    saveProgress();
+
+    starsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+    overlayText.textContent = "Tahy: " + moves + " (cíl " + par + ")";
   }
-  progress.unlocked = Math.max(progress.unlocked, Math.min(levelIndex + 1, LEVELS.length - 1));
-  saveProgress();
 
-  starsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-  overlayText.textContent = "Tahy: " + moves + " (cíl " + par + ")";
   document.getElementById("next-btn").style.display =
     levelIndex < LEVELS.length - 1 ? "" : "none";
   overlayEl.classList.remove("hidden");
@@ -291,6 +319,73 @@ function buildLevelSelect() {
     });
     levelSelectEl.appendChild(button);
   });
+}
+
+function isSolutionEnabled() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("reseni") === SOLUTION_PASSWORD;
+}
+
+function stopSolution() {
+  clearInterval(solutionTimer);
+  solutionTimer = null;
+  playing = false;
+}
+
+function playSolution() {
+  const letters = LEVELS[levelIndex].solution.split("");
+  let step = 0;
+
+  loadLevel(levelIndex);
+  assisted = true;
+  playing = true;
+
+  solutionTimer = setInterval(function () {
+    if (step >= letters.length) {
+      stopSolution();
+      return;
+    }
+
+    move(DIRECTION_BY_LETTER[letters[step]], true);
+    step++;
+  }, SOLUTION_DELAY);
+}
+
+function updateSolutionText() {
+  if (!solutionTextEl) {
+    return;
+  }
+
+  solutionTextEl.textContent = LEVELS[levelIndex].solution
+    .split("")
+    .map(function (letter) {
+      return ARROW_BY_LETTER[letter];
+    })
+    .join(" ");
+}
+
+function setupSolutionTools() {
+  if (!isSolutionEnabled()) {
+    return;
+  }
+
+  const panel = document.createElement("div");
+  panel.className = "solution-panel";
+  panel.style.margin = "0 0 12px";
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Ukázat řešení";
+  button.addEventListener("click", playSolution);
+
+  solutionTextEl = document.createElement("p");
+  solutionTextEl.style.fontSize = "1.3rem";
+  solutionTextEl.style.letterSpacing = "2px";
+  solutionTextEl.style.margin = "8px 0 0";
+
+  panel.appendChild(button);
+  panel.appendChild(solutionTextEl);
+  document.querySelector(".controls").insertAdjacentElement("afterend", panel);
 }
 
 document.addEventListener("keydown", function (event) {
@@ -351,4 +446,5 @@ document.getElementById("next-btn").addEventListener("click", function () {
 });
 window.addEventListener("resize", fitCellSize);
 
+setupSolutionTools();
 loadLevel(levelIndex);
